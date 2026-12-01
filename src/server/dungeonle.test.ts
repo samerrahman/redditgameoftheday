@@ -15,6 +15,7 @@ import {
 } from '../shared/game/constants.ts';
 import { ALL_ENEMY_ARCHETYPES, createEnemy } from '../shared/game/enemies.ts';
 import {
+  areObstaclesValid,
   BIOME_SIGNATURE_ENEMY,
   buildDailyDungeonMap,
   CELL_SIZE,
@@ -43,6 +44,7 @@ import {
   isStampedBuildId,
 } from '../shared/buildMeta.ts';
 import {
+  DAILY_MODIFIERS,
   getDailyHazard,
   getDailyModifier,
   getDailyRule,
@@ -216,6 +218,7 @@ void describe('Deterministic Daily RNG & Floor Layouts', () => {
 
   void it('varies room layouts and never blocks perimeter, corners, doorways, centre or spawns', () => {
     const layouts = new Set<string>();
+    const footprints = new Set<string>();
     const warden = createEnemy(1, 'elite_charger', 300, 200, 1, 1, 1, 1);
     assert.ok(warden.radius <= 20, `Armored Warden hitbox too large: ${warden.radius}`);
     for (const date of ['2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-12-01']) {
@@ -225,6 +228,8 @@ void describe('Deterministic Daily RNG & Floor Layouts', () => {
           const bp = room.blueprint;
           layouts.add(bp.layout);
           if (floor === 1 && room.id === map.startRoomId) assert.equal(bp.layout, 'open');
+          assert.ok(bp.obstacles.length <= 5, `${date} F${floor} R${room.roomIndex} has too many blocks (${bp.obstacles.length})`);
+          const coords: Array<[number, number]> = [];
           for (const o of bp.obstacles) {
             const i = o.x / CELL_SIZE - 1;
             const j = o.y / CELL_SIZE - 1;
@@ -232,6 +237,11 @@ void describe('Deterministic Daily RNG & Floor Layouts', () => {
             assert.equal(isReservedCell(i, j), false, `${date} F${floor} R${room.roomIndex} blocks a reserved cell`);
             assert.ok(i > 0 && i < LAYOUT_COLS - 1 && j > 0 && j < LAYOUT_ROWS - 1, 'no blocks on perimeter ring');
             assert.equal(isNearDoorwayCell(i, j), false, 'no blocks near doorways');
+            coords.push([i, j]);
+          }
+          assert.equal(areObstaclesValid(coords), true, `${date} F${floor} R${room.roomIndex} broke BFS connectivity or density`);
+          if (coords.length > 0) {
+            footprints.add(coords.map(([ci, cj]) => `${ci},${cj}`).sort().join('|'));
           }
           const overlaps = (x: number, y: number, r: number): boolean =>
             bp.obstacles.some((o) => {
@@ -257,6 +267,7 @@ void describe('Deterministic Daily RNG & Floor Layouts', () => {
       }
     }
     assert.ok(layouts.size >= 5, `expected varied layouts, got ${[...layouts].join(', ')}`);
+    assert.ok(footprints.size >= 15, `expected genuinely varied block placements, got ${footprints.size}`);
   });
 
   void it('blocks stop the player and projectiles', () => {
@@ -589,6 +600,24 @@ void describe('Floors: rooms, relics, boss, stairs and descent', () => {
     stepFrames(sim, 22, () => idleInput());
     const door = sim.state.doors[0];
     assert.ok(door !== undefined);
+    // Standing beside the doorway pillar (38px off-center) or 6px inside the room should not trigger entry
+    const startId = sim.state.currentRoomId;
+    sim.state.player.x = doorCoords[door.dir].x + (door.dir === 'north' || door.dir === 'south' ? 38 : 0);
+    sim.state.player.y = doorCoords[door.dir].y + (door.dir === 'west' || door.dir === 'east' ? 38 : 0);
+    sim.step(idleInput());
+    assert.equal(sim.state.currentRoomId, startId, 'off-center doorway edge should not trigger entry');
+
+    sim.state.player.x =
+      door.dir === 'west' ? PLAY_MIN_X + sim.state.player.radius + 6
+      : door.dir === 'east' ? PLAY_MAX_X - sim.state.player.radius - 6
+      : ARENA_W / 2;
+    sim.state.player.y =
+      door.dir === 'north' ? PLAY_MIN_Y + sim.state.player.radius + 6
+      : door.dir === 'south' ? PLAY_MAX_Y - 22 - 6
+      : ARENA_H / 2;
+    sim.step(idleInput());
+    assert.equal(sim.state.currentRoomId, startId, '6px clear of the wall should not trigger entry');
+
     sim.state.player.x = doorCoords[door.dir].x;
     sim.state.player.y = doorCoords[door.dir].y;
     sim.step(idleInput());
@@ -1134,7 +1163,7 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
       'stampede',
     ] as const;
 
-    for (let i = 0; i < 200; i += 1) {
+    for (let i = 0; i < 260; i += 1) {
       const arch = nonBossTypes[i % nonBossTypes.length]!;
       sim.state.hitstopTimer = 0;
       sim.state.waveIndex = 0;
@@ -1213,7 +1242,7 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     }
   });
 
-  void it('gives Floor 1 an open entrance and curated, non-repeating layouts (never scatter)', () => {
+  void it('gives Floor 1 an open entrance and varied, non-repeating block layouts', () => {
     for (const d of ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-26']) {
       const map = buildDailyDungeonMap(d, 1, getDailyHazard(d));
       const entrance = map.rooms.find((r) => r.id === 0)!;
@@ -1222,6 +1251,10 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
       const layouts = rooms.map((r) => r.blueprint.layout);
       assert.ok(!layouts.includes('scatter'), `floor 1 on ${d} used scatter: ${layouts.join(', ')}`);
       assert.equal(new Set(layouts).size, Math.min(layouts.length, 5), `floor 1 on ${d} repeated a layout: ${layouts.join(', ')}`);
+      const shapes = new Set(
+        rooms.map((r) => r.blueprint.obstacles.map((o) => `${o.x / CELL_SIZE - 1},${o.y / CELL_SIZE - 1}`).sort().join('|')),
+      );
+      assert.equal(shapes.size, rooms.length, `floor 1 on ${d} repeated an identical block placement`);
     }
   });
 
@@ -1247,18 +1280,25 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
       return sim;
     };
 
-    // Shade (Floor 2 = 2 attacks): vanishes and strikes from behind, then fires a 3-shot shadow fan
+    // Shade (Floor 2 = 2 attacks): shadow dashes toward player without teleporting, then fires a 3-shot shadow fan
     const shadeSim = setupWith('shade', ARENA_W / 2, 170);
     shadeSim.state.floor = 2;
     let maxShadeProj = 0;
     let sawPhaseStrike = false;
-    for (let i = 0; i < 200; i += 1) {
+    let maxShadeStep = 0;
+    let prevShadeX = shadeSim.state.enemies[0]!.x;
+    let prevShadeY = shadeSim.state.enemies[0]!.y;
+    for (let i = 0; i < 260; i += 1) {
       shadeSim.step(idleInput());
       const shadeNow = shadeSim.state.enemies[0]!;
+      maxShadeStep = Math.max(maxShadeStep, Math.hypot(shadeNow.x - prevShadeX, shadeNow.y - prevShadeY));
+      prevShadeX = shadeNow.x;
+      prevShadeY = shadeNow.y;
       if (shadeNow.attackKind === 'phase_strike') sawPhaseStrike = true;
       maxShadeProj = Math.max(maxShadeProj, shadeSim.state.projectiles.filter((pr) => pr.kind === 'shadow').length);
     }
-    assert.ok(sawPhaseStrike, 'shade should phase-strike from behind');
+    assert.ok(sawPhaseStrike, 'shade should perform phase_strike shadow dash');
+    assert.ok(maxShadeStep <= 22, `shade must dash continuously without teleporting (maxStep=${maxShadeStep})`);
     assert.ok(maxShadeProj >= 3, 'shade should fire a 3-shot shadow fan');
 
     // Yeti: throws a snowball in a visible arc that bursts into 4 ice shards
@@ -2408,5 +2448,141 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       }),
     );
     assert.equal(seenBossForms.size, 5, 'different floors should showcase distinct monster boss forms');
+  });
+
+  void it('applies new daily modifier mechanics (vampiric, berserker, knockback, thorns) and rotates cleanly', () => {
+    const profile = createDefaultProfile();
+    // 1. Vampiric Strikes heals player on kill
+    const vampSim = new GameSimulation('2026-11-20', profile);
+    vampSim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    vampSim.state.modifier = { ...DAILY_MODIFIERS.vampiric_strikes };
+    vampSim.state.obstacles = [];
+    vampSim.state.hazards = [];
+    vampSim.state.totalWaves = 5;
+    vampSim.state.player.hp = 60;
+    vampSim.state.player.x = 200;
+    vampSim.state.player.y = 224;
+    const foe = createEnemy(9601, 'chaser', 250, 224, 1, 1, 1, 1);
+    foe.spawnShieldTimer = 0;
+    foe.hp = 1;
+    foe.state = 'recover';
+    foe.stateTimer = 99;
+    vampSim.state.enemies = [foe];
+    vampSim.step(idleInput({ moveX: 1, actionDown: true, actionJustPressed: true }));
+    assert.equal(vampSim.state.player.hp, 65, 'vampiric_strikes should heal 5 HP on kill');
+
+    // 2. Berserker Fury deals higher damage when player HP is low
+    const berserkSim = new GameSimulation('2026-11-20', profile);
+    berserkSim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    berserkSim.state.modifier = { ...DAILY_MODIFIERS.berserker_fury };
+    berserkSim.state.obstacles = [];
+    berserkSim.state.hazards = [];
+    berserkSim.state.totalWaves = 5;
+    berserkSim.state.player.x = 200;
+    berserkSim.state.player.y = 224;
+    berserkSim.state.player.hp = berserkSim.state.player.maxHp * 0.25;
+    const dummy = createEnemy(9602, 'chaser', 250, 224, 50, 1, 1, 1);
+    dummy.spawnShieldTimer = 0;
+    dummy.state = 'recover';
+    dummy.stateTimer = 99;
+    berserkSim.state.enemies = [dummy];
+    berserkSim.step(idleInput({ moveX: 1, actionDown: true, actionJustPressed: true }));
+    const dmgTaken = dummy.maxHp - dummy.hp;
+    assert.ok(dmgTaken > WEAPONS[berserkSim.state.player.weaponId].damage * 1.4, `expected boosted low-HP dmg, got ${dmgTaken}`);
+
+    // 3. Heavy Knockback pushes enemies noticeably further
+    const kbSim = new GameSimulation('2026-11-20', profile);
+    kbSim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    kbSim.state.modifier = { ...DAILY_MODIFIERS.heavy_knockback };
+    kbSim.state.obstacles = [];
+    kbSim.state.hazards = [];
+    kbSim.state.totalWaves = 5;
+    kbSim.state.player.x = 200;
+    kbSim.state.player.y = 224;
+    const kbFoe = createEnemy(9603, 'chaser', 250, 224, 50, 1, 1, 1);
+    kbFoe.spawnShieldTimer = 0;
+    kbFoe.state = 'recover';
+    kbFoe.stateTimer = 99;
+    kbSim.state.enemies = [kbFoe];
+    kbSim.step(idleInput({ moveX: 1, actionDown: true, actionJustPressed: true }));
+    assert.ok(kbFoe.vx > WEAPONS[kbSim.state.player.weaponId].knockback * 1.4, `expected ~2x knockback vx, got ${kbFoe.vx}`);
+
+    // 4. Thorns Aura damages nearby enemies when player is hit
+    const thornsSim = new GameSimulation('2026-11-20', profile);
+    thornsSim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    thornsSim.state.modifier = { ...DAILY_MODIFIERS.thorns_aura };
+    thornsSim.state.obstacles = [];
+    thornsSim.state.hazards = [];
+    thornsSim.state.totalWaves = 5;
+    thornsSim.state.player.iFramesTimer = 0;
+    thornsSim.state.player.shields = 0;
+    thornsSim.state.player.x = 200;
+    thornsSim.state.player.y = 224;
+    const attacker = createEnemy(9604, 'chaser', 250, 224, 5, 1, 1, 1);
+    attacker.spawnShieldTimer = 0;
+    attacker.state = 'recover';
+    attacker.stateTimer = 99;
+    thornsSim.state.enemies = [attacker];
+    thornsSim.state.projectiles.push({
+      id: 9605,
+      friendly: false,
+      x: 200,
+      y: 224,
+      vx: 0,
+      vy: 0,
+      radius: 8,
+      damage: 10,
+      ttl: 1,
+      pierce: false,
+      hitEnemyIds: [],
+      kind: 'ember',
+      angle: 0,
+    });
+    const startHp = attacker.hp;
+    thornsSim.step(idleInput());
+    assert.ok(attacker.hp < startHp, `thorns_aura should damage nearby enemies when hitting player (hp=${attacker.hp}/${startHp})`);
+
+    // Today's modifier rotates cleanly to a varied option
+    const nov28 = getDailyModifier('2026-11-28');
+    assert.notEqual(nov28.id, 'quick_blades', 'daily modifier should rotate to a fresh modifier');
+  });
+
+  void it('Elder Myconid uses ranged spore attacks when kited instead of chasing forever on spore_burst', () => {
+    const profile = createDefaultProfile();
+    const sim = new GameSimulation('2026-11-20', profile);
+    sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    sim.state.obstacles = [];
+    sim.state.hazards = [];
+    sim.state.breakables = [];
+    sim.state.totalWaves = 5;
+    sim.state.player.iFramesTimer = 999;
+    sim.state.player.x = 460;
+    sim.state.player.y = 224;
+
+    const boss = createEnemy(9701, 'boss', 220, 224, 1, 1, 1, 1, 'myconid');
+    boss.spawnShieldTimer = 0;
+    boss.state = 'chase';
+    boss.stateTimer = 0;
+    sim.state.enemies = [boss];
+
+    const rangedSeen = new Set<string>();
+    for (let i = 0; i < 60 && rangedSeen.size === 0; i += 1) {
+      // Keep distance ~240px so boss cannot land melee spore_burst
+      sim.state.player.x = 460;
+      sim.step(idleInput());
+      if (boss.attackKind === 'spore_lob' || boss.attackKind === 'mushroom_ring') {
+        rangedSeen.add(boss.attackKind);
+      }
+    }
+    assert.ok(rangedSeen.size >= 1, 'Elder Myconid should switch to ranged spore attacks when player keeps distance');
+
+    // When close enough, Elder Myconid still triggers spore_burst
+    boss.state = 'chase';
+    boss.stateTimer = 0;
+    boss.bossPatternIndex = 0;
+    boss.x = 220;
+    sim.state.player.x = 270;
+    sim.step(idleInput());
+    assert.equal(boss.attackKind, 'spore_burst', 'Elder Myconid should use spore_burst when within melee burst range');
   });
 });

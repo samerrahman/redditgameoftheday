@@ -220,6 +220,15 @@ function heroFrameBobPx(frameName: string): number {
   return 0;
 }
 
+const Y_DEPTH_BASE = 8;
+const Y_DEPTH_SPAN = 6;
+
+/** Continuous 2.5D top-down depth (8.0..14.0) keyed by sprite footprint Y. */
+function yDepth(footY: number): number {
+  const clamped = Math.max(0, Math.min(ARENA_H + 64, footY));
+  return Y_DEPTH_BASE + (clamped / (ARENA_H + 64)) * Y_DEPTH_SPAN;
+}
+
 export type SceneBridge = {
   sim: GameSimulation;
   theme: DungeonTheme;
@@ -244,6 +253,7 @@ export class DungeonScene extends Phaser.Scene {
 
   private roomContainer: Phaser.GameObjects.Container | null = null;
   private prevRoomContainer: Phaser.GameObjects.Container | null = null;
+  private roomPropSprites: Phaser.GameObjects.Image[] = [];
   private doorSprites = new Map<
     DoorDirection,
     {
@@ -541,9 +551,9 @@ export class DungeonScene extends Phaser.Scene {
       this.accumulator = 0;
     }
 
-    if (sim.state.shakeIntensity > this.lastShakeLevel + 0.5 && sim.state.shakeIntensity >= 2.5) {
-      const norm = Math.min(0.014, sim.state.shakeIntensity * 0.0013);
-      this.cameras.main.shake(90, norm);
+    if (!this.prefersReducedMotion() && sim.state.shakeIntensity > this.lastShakeLevel + 0.5 && sim.state.shakeIntensity >= 4.5) {
+      const norm = Math.min(0.0045, sim.state.shakeIntensity * 0.00048);
+      this.cameras.main.shake(65, norm);
     }
     this.lastShakeLevel = sim.state.shakeIntensity;
     this.readyFlashTimer = Math.max(0, this.readyFlashTimer - dt);
@@ -832,36 +842,36 @@ export class DungeonScene extends Phaser.Scene {
       if (dir === 'north') {
         left = this.add
           .image(ARENA_W / 2 - half, half, doorSpec.texture, fLeft)
-          .setDisplaySize(tileSize, tileSize);
+          .setDisplaySize(tileSize + 1, tileSize + 1);
         right = this.add
           .image(ARENA_W / 2 + half, half, doorSpec.texture, fRight)
-          .setDisplaySize(tileSize, tileSize);
+          .setDisplaySize(tileSize + 1, tileSize + 1);
       } else if (dir === 'south') {
         left = this.add
           .image(ARENA_W / 2 - half, botY, doorSpec.texture, fLeft)
-          .setDisplaySize(tileSize, tileSize)
+          .setDisplaySize(tileSize + 1, tileSize + 1)
           .setFlipY(true);
         right = this.add
           .image(ARENA_W / 2 + half, botY, doorSpec.texture, fRight)
-          .setDisplaySize(tileSize, tileSize)
+          .setDisplaySize(tileSize + 1, tileSize + 1)
           .setFlipY(true);
       } else if (dir === 'east') {
         left = this.add
           .image(ARENA_W - half, ARENA_H / 2 - half, doorSpec.texture, fLeft)
-          .setDisplaySize(tileSize, tileSize)
+          .setDisplaySize(tileSize + 1, tileSize + 1)
           .setRotation(Math.PI / 2);
         right = this.add
           .image(ARENA_W - half, ARENA_H / 2 + half, doorSpec.texture, fRight)
-          .setDisplaySize(tileSize, tileSize)
+          .setDisplaySize(tileSize + 1, tileSize + 1)
           .setRotation(Math.PI / 2);
       } else {
         left = this.add
           .image(half, ARENA_H / 2 + half, doorSpec.texture, fLeft)
-          .setDisplaySize(tileSize, tileSize)
+          .setDisplaySize(tileSize + 1, tileSize + 1)
           .setRotation(-Math.PI / 2);
         right = this.add
           .image(half, ARENA_H / 2 - half, doorSpec.texture, fRight)
-          .setDisplaySize(tileSize, tileSize)
+          .setDisplaySize(tileSize + 1, tileSize + 1)
           .setRotation(-Math.PI / 2);
       }
 
@@ -924,6 +934,7 @@ export class DungeonScene extends Phaser.Scene {
         this.prevRoomContainer.add(spr);
       }
       this.hazardSprites.clear();
+      this.releaseRoomProps(this.prevRoomContainer);
       if (travelDir === 'north') {
         this.prevRoomContainer.setPosition(0, ARENA_H);
       } else if (travelDir === 'south') {
@@ -957,6 +968,7 @@ export class DungeonScene extends Phaser.Scene {
     this.prevRoomContainer?.destroy();
     this.prevRoomContainer = null;
     this.transitionEntryDir = null;
+    this.releaseRoomProps();
     this.roomContainer?.destroy();
     this.roomContainer = this.buildRoomContainer(state, null);
     this.prevEnemies.clear();
@@ -1032,6 +1044,17 @@ export class DungeonScene extends Phaser.Scene {
     }
   }
 
+  private releaseRoomProps(moveTo?: Phaser.GameObjects.Container | null): void {
+    for (const spr of this.roomPropSprites) {
+      if (moveTo) {
+        moveTo.add(spr);
+      } else {
+        spr.destroy();
+      }
+    }
+    this.roomPropSprites = [];
+  }
+
   /** Solid layout blocks: themed sprites outdoors, carved obsidian monoliths in the dungeon. */
   private buildObstacleBlocks(
     container: Phaser.GameObjects.Container,
@@ -1044,16 +1067,15 @@ export class DungeonScene extends Phaser.Scene {
     state.obstacles.forEach((o, i) => {
       g.fillStyle(0x0b0710, 0.36);
       g.fillRect(snapPx(o.x + 3), snapPx(o.y + o.h - 3), snapPx(o.w - 3), 6);
-      if (biome.blocks) {
-        const frame = biome.blocks.frames[(o.id + i) % biome.blocks.frames.length]!;
-        container.add(
-          this.add.image(o.x + o.w / 2, o.y + o.h / 2, biome.blocks.sheet, frame).setDisplaySize(o.w, o.h),
-        );
-        return;
-      }
-      container.add(
-        this.add.image(o.x + o.w / 2, o.y + o.h / 2, 'dungeon', 'tile_064').setDisplaySize(o.w, o.h),
-      );
+      const sheet = biome.blocks ? biome.blocks.sheet : 'dungeon';
+      const frame = biome.blocks
+        ? biome.blocks.frames[(o.id + i) % biome.blocks.frames.length]!
+        : 'tile_064';
+      const blockImg = this.add
+        .image(o.x + o.w / 2, o.y + o.h / 2, sheet, frame)
+        .setDisplaySize(o.w, o.h)
+        .setDepth(yDepth(o.y + o.h - 6));
+      this.roomPropSprites.push(blockImg);
     });
   }
 
@@ -1109,11 +1131,23 @@ export class DungeonScene extends Phaser.Scene {
       }
       const x = spot.c * tileSize + tileSize / 2;
       const baseY = spot.r * tileSize + tileSize / 2;
+      if (decor.flat) {
+        decor.frames.forEach((frame, i) => {
+          const y = baseY - (decor.frames.length - 1 - i) * tileSize;
+          container.add(this.add.image(x, y, decor.sheet, frame).setDisplaySize(tileSize, tileSize));
+        });
+        continue;
+      }
       const shadow = this.add.image(x, baseY + 18, 'dungeon', 'shadow_lg').setScale(PIXEL_SCALE).setAlpha(0.65);
       container.add(shadow);
+      const propDepth = yDepth(baseY + tileSize * 0.46);
       decor.frames.forEach((frame, i) => {
         const y = baseY - (decor.frames.length - 1 - i) * tileSize;
-        container.add(this.add.image(x, y, decor.sheet, frame).setDisplaySize(tileSize, tileSize));
+        const img = this.add
+          .image(x, y, decor.sheet, frame)
+          .setDisplaySize(tileSize, tileSize)
+          .setDepth(propDepth + i * 0.002);
+        this.roomPropSprites.push(img);
       });
     }
   }
@@ -1128,6 +1162,7 @@ export class DungeonScene extends Phaser.Scene {
       if (this.pendingPortalSwap) {
         this.prevRoomContainer?.destroy();
         this.prevRoomContainer = null;
+        this.releaseRoomProps();
         this.roomContainer?.destroy();
         this.roomContainer = this.buildRoomContainer(state, null);
         this.prevEnemies.clear();
@@ -1157,6 +1192,7 @@ export class DungeonScene extends Phaser.Scene {
       cam.setZoom(this.baseZoom);
       cam.centerOn(ARENA_W / 2, ARENA_H / 2);
       if (state.roomTransitionKind === 'portal' && this.pendingPortalSwap && progress >= 0.48) {
+        this.releaseRoomProps();
         this.roomContainer?.destroy();
         this.roomContainer = this.buildRoomContainer(state, null);
         this.prevEnemies.clear();
@@ -1259,7 +1295,7 @@ export class DungeonScene extends Phaser.Scene {
             pair.left.setFrame(pair.closedL);
             pair.right.setFrame(pair.closedR);
           }
-          cam.shake(55, 0.003);
+          cam.shake(40, 0.0012);
           const boomPos =
             entryDir === 'south'
               ? { x: ARENA_W / 2, y: ARENA_H - 28 }
@@ -1408,7 +1444,7 @@ export class DungeonScene extends Phaser.Scene {
     this.processCombatEvents(state);
     this.drawTorchGlows(glowG, state);
     this.drawAmbientMotes(glowG, state, dt);
-    this.syncExitDoor(fxG, state);
+    this.syncExitDoor(state);
     this.syncHazards(teleG, shadowG, state);
     this.syncFountain(shadowG, state);
     this.syncPortals(fxG, state);
@@ -1459,7 +1495,6 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     if (state.player.swingCount > this.prevSwingCount && !this.prefersReducedMotion()) {
-      this.cameras.main.shake(45, 0.0022);
       this.spawnSwingBurst(state);
     }
     this.prevSwingCount = state.player.swingCount;
@@ -1534,9 +1569,8 @@ export class DungeonScene extends Phaser.Scene {
     }
   }
 
-  private syncExitDoor(fxG: Phaser.GameObjects.Graphics, state: GameState): void {
+  private syncExitDoor(state: GameState): void {
     const open = state.roomState === 'door_open' || state.roomState === 'boss_choice';
-    const pulse = 0.25 + Math.sin(state.elapsedTime * 5) * 0.08;
 
     for (const door of state.doors) {
       const pair = this.doorSprites.get(door.dir);
@@ -1551,50 +1585,30 @@ export class DungeonScene extends Phaser.Scene {
 
       if (!open) continue;
 
-      const glowColor = door.targetIsBoss
-        ? 0xef4444
-        : door.targetCleared
-          ? 0x94a3b8
-          : 0xfef08a;
-      const glowAlpha = door.targetCleared ? 0.14 : pulse;
-
       let posX = ARENA_W / 2;
-      let posY = WALL_THICKNESS + 18;
+      let posY = WALL_THICKNESS + 8;
       let labelOffsetX = 0;
-      let labelOffsetY = 20;
+      let labelOffsetY = 24;
       let arrow = '▲';
-      let horiz = true;
 
       if (door.dir === 'south') {
         posX = ARENA_W / 2;
-        posY = ARENA_H - WALL_THICKNESS - 18;
-        labelOffsetY = -22;
+        posY = ARENA_H - WALL_THICKNESS - 8;
+        labelOffsetY = -26;
         arrow = '▼';
       } else if (door.dir === 'east') {
-        posX = ARENA_W - WALL_THICKNESS - 18;
+        posX = ARENA_W - WALL_THICKNESS - 8;
         posY = ARENA_H / 2;
-        labelOffsetX = -26;
+        labelOffsetX = -30;
         labelOffsetY = 0;
         arrow = '▶';
-        horiz = false;
       } else if (door.dir === 'west') {
-        posX = WALL_THICKNESS + 18;
+        posX = WALL_THICKNESS + 8;
         posY = ARENA_H / 2;
-        labelOffsetX = 26;
+        labelOffsetX = 30;
         labelOffsetY = 0;
         arrow = '◀';
-        horiz = false;
       }
-
-      fxG.fillStyle(glowColor, glowAlpha);
-      const gx = snapPx(posX);
-      const gy = snapPx(posY);
-      fxG.fillRect(
-        gx - (horiz ? 39 : 15),
-        gy - (horiz ? 15 : 39),
-        horiz ? 78 : 30,
-        horiz ? 30 : 78,
-      );
 
       if (door.targetIsBoss && !door.targetCleared) {
         this.nextLabel(posX + labelOffsetX, posY + labelOffsetY, 'BOSS', '#fecaca', 16);
@@ -1660,7 +1674,7 @@ export class DungeonScene extends Phaser.Scene {
           .setPosition(haz.x, haz.y)
           .setFrame('barrel_tnt')
           .setDisplaySize(haz.w, haz.h)
-          .setDepth(9)
+          .setDepth(yDepth(haz.y + 20))
           .setVisible(true);
       }
     }
@@ -1684,8 +1698,9 @@ export class DungeonScene extends Phaser.Scene {
     const active = !f.used;
     drawPixelShadow(shadowG, f.x, f.y + 21, 24, 9, 0.44);
 
-    this.fountainTop.setPosition(f.x, f.y - 24).setVisible(true);
-    this.fountainBottom.setPosition(f.x, f.y + 18).setVisible(true);
+    const fDepth = yDepth(f.y + 22);
+    this.fountainTop.setPosition(f.x, f.y - 24).setDepth(fDepth + 0.02).setVisible(true);
+    this.fountainBottom.setPosition(f.x, f.y + 18).setDepth(fDepth).setVisible(true);
 
     if (active) {
       this.fountainTop.play('fountain_flow', true);
@@ -1789,11 +1804,13 @@ export class DungeonScene extends Phaser.Scene {
         }
 
         const bob = Math.round(Math.sin(state.elapsedTime * 4.2 + ped.id)) * PIXEL_SCALE;
-        entry.plinth.setPosition(ped.x, ped.y + 9).setVisible(true);
+        const pedDepth = yDepth(ped.y + 22);
+        entry.plinth.setPosition(ped.x, ped.y + 9).setDepth(pedDepth).setVisible(true);
         entry.item
           .setFrame(itemFrame)
           .setPosition(ped.x, ped.y - 18 + bob)
           .setScale(PIXEL_SCALE)
+          .setDepth(pedDepth + 0.02)
           .setVisible(true);
         if (ped.hovered) {
           entry.item.setTint(0xfef08a);
@@ -1873,7 +1890,8 @@ export class DungeonScene extends Phaser.Scene {
       spr
         .setPosition(br.x + shakeX, br.y + (CELL_SIZE - drawH) * 0.35)
         .setTexture(tex, frame)
-        .setDisplaySize(drawW, drawH);
+        .setDisplaySize(drawW, drawH)
+        .setDepth(yDepth(br.y + 20));
       if (smashing) {
         spr.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       } else {
@@ -1903,7 +1921,7 @@ export class DungeonScene extends Phaser.Scene {
 
       const bob = Math.round(Math.sin(state.elapsedTime * 8 + coin.id)) * PIXEL_SCALE;
       drawPixelShadow(shadowG, coin.x, coin.y + 12, 9, 3, 0.34);
-      spr.setPosition(coin.x, coin.y - 3 + bob);
+      spr.setPosition(coin.x, coin.y - 3 + bob).setDepth(yDepth(coin.y + 10));
     }
 
     for (const [id, spr] of this.coinSprites.entries()) {
@@ -1928,7 +1946,7 @@ export class DungeonScene extends Phaser.Scene {
 
       const bob = Math.round(Math.sin(state.elapsedTime * 6 + gem.id)) * PIXEL_SCALE;
       drawPixelShadow(shadowG, gem.x, gem.y + 12, 9, 3, 0.36);
-      spr.setPosition(gem.x, gem.y - 3 + bob);
+      spr.setPosition(gem.x, gem.y - 3 + bob).setDepth(yDepth(gem.y + 10));
     }
 
     for (const [id, spr] of this.gemSprites.entries()) {
@@ -1953,7 +1971,7 @@ export class DungeonScene extends Phaser.Scene {
 
       const bob = Math.round(Math.sin(state.elapsedTime * 5 + heart.id)) * PIXEL_SCALE;
       drawPixelShadow(shadowG, heart.x, heart.y + 9, 6, 3, 0.34);
-      spr.setPosition(heart.x, heart.y - 3 + bob);
+      spr.setPosition(heart.x, heart.y - 3 + bob).setDepth(yDepth(heart.y + 10));
     }
 
     for (const [id, spr] of this.heartSprites.entries()) {
@@ -2080,6 +2098,7 @@ export class DungeonScene extends Phaser.Scene {
       teleG.fillRect(snapPx(blast.x) - 1, snapPx(blast.y) - 4, 3, 9);
       teleG.fillRect(snapPx(blast.x) - 4, snapPx(blast.y) - 1, 9, 3);
 
+      spr.setRotation(0);
       if (blast.kind === 'decoy_mine') {
         spr
           .setTexture('dungeon', 'barrel_tnt')
@@ -2119,12 +2138,15 @@ export class DungeonScene extends Phaser.Scene {
           .clearTint()
           .setVisible(true);
       } else if (blast.kind === 'phantom_echo') {
+        const weapon = getWeapon(state.player.weaponId);
         spr
-          .setTexture('dungeon', 'hero_dash_0')
-          .setScale(PIXEL_SCALE)
+          .setTexture('dungeon', weapon.sprite)
+          .setScale(2.75 * (1 + 0.14 * progress))
           .setPosition(blast.x, blast.y)
-          .setAlpha(0.65)
-          .clearTint()
+          .setRotation((progress - 0.5) * 1.1)
+          .setAlpha(0.78)
+          .setTint(0xc084fc)
+          .setTintMode(Phaser.TintModes.MULTIPLY)
           .setVisible(true);
       } else {
         spr.clearTint().setVisible(false);
@@ -2226,18 +2248,19 @@ export class DungeonScene extends Phaser.Scene {
     const themeKey = getFloorBiome(state.floor, state.utcDate).monsters;
     for (const enemy of state.enemies) {
       if (enemy.dormant) continue;
-      if (enemy.state === 'telegraph' && enemy.attackKind === 'snipe') {
-        // Charged aim line: dotted pixels that fill in as the shot locks.
+      if (enemy.state === 'telegraph' && (enemy.attackKind === 'snipe' || enemy.attackKind === 'phase_strike')) {
+        // Charged aim line: dotted pixels that fill in as the shot or dash locks.
         const t = 1 - enemy.stateTimer / Math.max(0.01, enemy.telegraphDuration);
-        const len = 620;
-        const steps = 40;
+        const len = enemy.attackKind === 'snipe' ? 620 : 210;
+        const steps = enemy.attackKind === 'snipe' ? 40 : 18;
+        const lineColor = enemy.attackKind === 'snipe' ? 0xe04f44 : 0xa770d6;
         for (let i = 2; i < steps; i += 1) {
           if (!enemy.telegraphLocked && i % 2 === 1) continue;
           const d = (i / steps) * len;
           const x = enemy.x + Math.cos(enemy.aimAngle) * d;
           const y = enemy.y + Math.sin(enemy.aimAngle) * d;
           if (x < PLAY_MIN_X || x > PLAY_MAX_X || y < PLAY_MIN_Y || y > PLAY_MAX_Y) break;
-          teleG.fillStyle(0xe04f44, 0.25 + 0.6 * t);
+          teleG.fillStyle(lineColor, 0.25 + 0.6 * t);
           teleG.fillRect(snapPx(x) - 1, snapPx(y) - 1, 3, 3);
         }
       }
@@ -2293,6 +2316,7 @@ export class DungeonScene extends Phaser.Scene {
       spr
         .setTexture(heroAsset.texture, `${heroAsset.prefix}_dash_0`)
         .setPosition(img.x, img.y)
+        .setDepth(yDepth(img.y + 16) - 0.05)
         .setFlipX(facingLeft)
         .setTint(hexNum(img.color))
         .setAlpha(alpha)
@@ -2335,7 +2359,7 @@ export class DungeonScene extends Phaser.Scene {
         spr.anims.stop();
         spr
           .setTexture('fx', 'chest_closed')
-          .setDepth(9)
+          .setDepth(yDepth(enemy.y + 20))
           .setPosition(enemy.x, enemy.y)
           .setRotation(0)
           .setAlpha(1)
@@ -2368,8 +2392,7 @@ export class DungeonScene extends Phaser.Scene {
         enemy.state === 'attack' &&
         enemy.leapZ > 0;
       const heightRatio = Math.max(0, Math.min(1, enemy.leapZ / 135));
-      const fading =
-        enemy.state === 'telegraph' && (enemy.attackKind === 'phase_strike' || enemy.attackKind === 'blink_nova');
+      const fading = enemy.state === 'telegraph' && enemy.attackKind === 'blink_nova';
       const alpha = isMimicWake
         ? 1
         : enemy.state === 'spawning'
@@ -2456,7 +2479,7 @@ export class DungeonScene extends Phaser.Scene {
       const bobY =
         enemy.archetype === 'shade' ? Math.sin(state.elapsedTime * 6 + enemy.id) * 3 : 0;
       spr
-        .setDepth(isBossLeapAir ? 18 : 10)
+        .setDepth(isBossLeapAir ? 18 : yDepth(enemy.y + enemy.radius * 0.75))
         .setPosition(enemy.x + pose.ox, enemy.y - enemy.leapZ + crouchY + bobY + pose.oy)
         .setScale(scaleX * pose.sx, scaleY * pose.sy)
         .setRotation(pose.rot)
@@ -2573,7 +2596,7 @@ export class DungeonScene extends Phaser.Scene {
     const aimX = Math.cos(enemy.aimAngle);
     const aimY = Math.sin(enemy.aimAngle);
     const behindAngle = enemy.aimAngle + Math.PI;
-    if (kind === 'lunge' || kind === 'charge' || kind === 'ricochet_charge') {
+    if (kind === 'lunge' || kind === 'charge' || kind === 'ricochet_charge' || kind === 'phase_strike') {
       this.fxParticles.burst(enemy.x - aimX * enemy.radius, enemy.y - aimY * enemy.radius + enemy.radius * 0.5, [colors.main, 0xe7d8c5], 8, 200, { angle: behindAngle, spread: 1.4, ttl: 0.4, size: 4 });
       this.fxParticles.add({ x: enemy.x, y: enemy.y, color: colors.hot, shape: 'ring', size: enemy.radius * 0.7, ttl: 0.25 });
     } else if (kind === 'boss_radial') {
@@ -2612,7 +2635,7 @@ export class DungeonScene extends Phaser.Scene {
       });
     } else if (enemy.state === 'attack') {
       const kind = fx.lastAttackKind;
-      if (kind === 'lunge' || kind === 'charge' || kind === 'ricochet_charge') {
+      if (kind === 'lunge' || kind === 'charge' || kind === 'ricochet_charge' || kind === 'phase_strike') {
         // Speed trail behind the dash.
         fx.trailCd = 0.025;
         const aimX = Math.cos(enemy.aimAngle);
@@ -2882,10 +2905,12 @@ export class DungeonScene extends Phaser.Scene {
 
       if (dp < 0.12) {
         const jitterX = Math.sin(dp * 165) * 3;
+        const heroDepth = yDepth(p.y + 16);
         this.heroSprite
           .stop()
           .setTexture(heroAsset.texture, `${heroAsset.prefix}_idle_0`)
           .setPosition(p.x + jitterX, p.y)
+          .setDepth(heroDepth)
           .setRotation(0)
           .setScale(PIXEL_SCALE, PIXEL_SCALE)
           .setAlpha(1)
@@ -2898,6 +2923,7 @@ export class DungeonScene extends Phaser.Scene {
             .stop()
             .setTexture('cosmetics', `hat_${accId}_0`)
             .setPosition(p.x + jitterX, p.y)
+            .setDepth(heroDepth + 0.02)
             .setRotation(0)
             .setScale(PIXEL_SCALE, PIXEL_SCALE)
             .setAlpha(1)
@@ -2907,6 +2933,7 @@ export class DungeonScene extends Phaser.Scene {
         }
         this.weaponSprite
           .setPosition(p.x + jitterX + fallDir * 20, p.y + 3)
+          .setDepth(heroDepth + 0.04)
           .setScale(2.75)
           .setRotation(fallDir * 0.25)
           .setAlpha(1)
@@ -2918,11 +2945,13 @@ export class DungeonScene extends Phaser.Scene {
         const alphaDrop = dp > 0.56 ? (dp - 0.56) / 0.44 : 0;
         const heroAlpha = 1 - 0.45 * alphaDrop;
         const weaponAlpha = 1 - 0.4 * alphaDrop;
+        const heroDepth = yDepth(p.y + 16 + 8 * fallEase);
 
         this.heroSprite
           .stop()
           .setTexture(heroAsset.texture, `${heroAsset.prefix}_idle_0`)
           .setPosition(p.x, p.y + 8 * fallEase)
+          .setDepth(heroDepth)
           .setRotation(fallDir * (Math.PI * 0.5) * fallEase)
           .setScale(PIXEL_SCALE, PIXEL_SCALE - 0.4 * fallEase)
           .setAlpha(heroAlpha)
@@ -2936,6 +2965,7 @@ export class DungeonScene extends Phaser.Scene {
             .stop()
             .setTexture('cosmetics', `hat_${accId}_0`)
             .setPosition(p.x, p.y + 8 * fallEase)
+            .setDepth(heroDepth + 0.02)
             .setRotation(fallDir * (Math.PI * 0.5) * fallEase)
             .setScale(PIXEL_SCALE, PIXEL_SCALE - 0.4 * fallEase)
             .setAlpha(heroAlpha)
@@ -2948,6 +2978,7 @@ export class DungeonScene extends Phaser.Scene {
         const clatterY = p.y + 3 + 9 * fallEase - 14 * Math.sin(fallU * Math.PI);
         this.weaponSprite
           .setPosition(clatterX, clatterY)
+          .setDepth(heroDepth + 0.04)
           .setScale(2.75)
           .setRotation(fallDir * (0.25 + 1.2 * fallEase))
           .setAlpha(weaponAlpha)
@@ -2979,8 +3010,10 @@ export class DungeonScene extends Phaser.Scene {
     if (this.heroTransitionPos) {
       const walkAngle = this.heroTransitionPos.angle;
       const facingLeft = walkAngle > Math.PI * 0.55 || walkAngle < -Math.PI * 0.55;
+      const heroDepth = yDepth(py + 16);
       this.heroSprite
         .setPosition(px, py)
+        .setDepth(heroDepth)
         .setRotation(0)
         .setScale(PIXEL_SCALE, PIXEL_SCALE)
         .setAlpha(1)
@@ -2992,6 +3025,7 @@ export class DungeonScene extends Phaser.Scene {
         this.hatSprite
           .setVisible(true)
           .setPosition(px, py + bob)
+          .setDepth(heroDepth + 0.02)
           .setRotation(0)
           .setScale(PIXEL_SCALE, PIXEL_SCALE)
           .setAlpha(1)
@@ -3001,6 +3035,7 @@ export class DungeonScene extends Phaser.Scene {
       }
       this.weaponSprite
         .setPosition(px + Math.cos(walkAngle) * 20, py + Math.sin(walkAngle) * 20 + 3)
+        .setDepth(Math.sin(walkAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
         .setScale(2.75)
         .setAlpha(1)
         .clearTint()
@@ -3066,9 +3101,11 @@ export class DungeonScene extends Phaser.Scene {
     const moving = Math.hypot(p.vx, p.vy) > 25;
     const animSuffix = p.attackAnimTimer > 0 ? 'dash' : moving ? 'run' : 'idle';
     const facingLeft = p.facingX < -0.1;
+    const heroDepth = yDepth(drawPy + 16);
 
     this.heroSprite
       .setPosition(drawPx, drawPy)
+      .setDepth(heroDepth)
       .setRotation(0)
       .setScale(scaleX, scaleY)
       .setAlpha(1)
@@ -3086,6 +3123,7 @@ export class DungeonScene extends Phaser.Scene {
       this.hatSprite
         .setVisible(true)
         .setPosition(drawPx, drawPy + bob)
+        .setDepth(heroDepth + 0.02)
         .setRotation(0)
         .setScale(scaleX, scaleY)
         .setAlpha(1)
@@ -3140,6 +3178,7 @@ export class DungeonScene extends Phaser.Scene {
         drawPx + Math.cos(handAngle) * handDist,
         drawPy + Math.sin(handAngle) * handDist + 3,
       )
+      .setDepth(Math.sin(handAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
       .setScale(weaponScale)
       .setAlpha(1)
       .setFrame(weaponDef.sprite)
@@ -3239,7 +3278,7 @@ export class DungeonScene extends Phaser.Scene {
       const vis = this.projectileVisual(proj.kind, proj.friendly, themeKey);
       let spr = this.projectileSprites.get(proj.id);
       if (!spr) {
-        spr = this.add.sprite(proj.x, proj.y, vis.texture, vis.frame).setScale(PIXEL_SCALE).setDepth(13);
+        spr = this.add.sprite(proj.x, proj.y, vis.texture, vis.frame).setScale(PIXEL_SCALE).setDepth(14.5);
         spr.play(vis.anim);
         this.projectileSprites.set(proj.id, spr);
       }

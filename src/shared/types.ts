@@ -20,7 +20,11 @@ export type DailyModifierId =
   | 'heavy_blade'
   | 'volatile_foes'
   | 'quick_blades'
-  | 'golden_fever';
+  | 'golden_fever'
+  | 'vampiric_strikes'
+  | 'berserker_fury'
+  | 'heavy_knockback'
+  | 'thorns_aura';
 
 export type DailyModifier = {
   id: DailyModifierId;
@@ -35,6 +39,10 @@ export type DailyModifier = {
   enemyHpMult: number;
   coinDropMult: number;
   deathBlast: boolean;
+  healOnKill?: number;
+  lowHpDamageBonus?: number;
+  knockbackMult?: number;
+  thornsDamage?: number;
 };
 
 export type DailyRuleId =

@@ -99,7 +99,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     cost: 400,
     sprite: 'tile_117',
     style: 'melee',
-    damage: 72,
+    damage: 67,
     cooldown: 1.0,
     animDuration: 0.26,
     endlag: 0.42,

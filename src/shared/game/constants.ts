@@ -1,6 +1,6 @@
 export const ARENA_W = 672;
 export const ARENA_H = 448;
-export const WALL_THICKNESS = 52;
+export const WALL_THICKNESS = 56;
 export const PLAY_MIN_X = WALL_THICKNESS;
 export const PLAY_MAX_X = ARENA_W - WALL_THICKNESS;
 export const PLAY_MIN_Y = WALL_THICKNESS;

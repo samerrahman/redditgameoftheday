@@ -127,54 +127,49 @@ export const LAYOUT_ROWS = 6;
 
 export type RoomLayoutId =
   | 'open'
-  | 'pillars'
-  | 'twin_bars'
-  | 'ledges'
-  | 'diamond'
-  | 'columns'
+  | 'asymmetric'
+  | 'diagonal'
+  | 'cover_bar'
+  | 'l_cover'
+  | 'staggered'
   | 'scatter';
 
-const LAYOUT_MAPS: Record<Exclude<RoomLayoutId, 'scatter'>, readonly string[]> = {
-  open: [],
-  pillars: [
-    '..........',
-    '..#....#..',
-    '..........',
-    '..........',
-    '..#....#..',
-    '..........',
+type CellCoord = readonly [number, number];
+
+const LAYOUT_TEMPLATE_GROUPS: Record<
+  Exclude<RoomLayoutId, 'open' | 'scatter'>,
+  ReadonlyArray<readonly CellCoord[]>
+> = {
+  asymmetric: [
+    [[2, 1], [3, 2], [7, 4]],
+    [[1, 1], [3, 3], [7, 2]],
+    [[2, 2], [6, 1], [8, 4]],
+    [[2, 4], [3, 2], [7, 1]],
+    [[2, 1], [7, 3]],
   ],
-  twin_bars: [
-    '..........',
-    '..........',
-    '..#....#..',
-    '..#....#..',
-    '..........',
-    '..........',
+  diagonal: [
+    [[2, 1], [3, 2], [6, 3], [7, 4]],
+    [[1, 1], [3, 2], [6, 4]],
+    [[2, 2], [3, 3], [7, 1]],
+    [[2, 4], [6, 2], [7, 1]],
   ],
-  ledges: [
-    '..........',
-    '..##..##..',
-    '..........',
-    '..........',
-    '..#....#..',
-    '..........',
+  cover_bar: [
+    [[2, 1], [3, 1], [7, 3]],
+    [[2, 2], [2, 3], [7, 1], [6, 4]],
+    [[3, 1], [3, 2], [7, 4]],
+    [[2, 4], [3, 4], [7, 2]],
   ],
-  diamond: [
-    '..........',
-    '...#..#...',
-    '..#....#..',
-    '..#....#..',
-    '..........',
-    '..........',
+  l_cover: [
+    [[2, 1], [3, 1], [2, 2], [7, 4]],
+    [[6, 1], [7, 1], [7, 2], [2, 3]],
+    [[2, 3], [2, 4], [3, 4], [7, 1]],
+    [[6, 1], [7, 1], [7, 2]],
   ],
-  columns: [
-    '..........',
-    '...#..#...',
-    '..........',
-    '..........',
-    '..#....#..',
-    '..........',
+  staggered: [
+    [[2, 1], [6, 2], [3, 4]],
+    [[1, 1], [6, 1], [3, 3], [8, 4]],
+    [[3, 1], [7, 2], [2, 3], [6, 4]],
+    [[2, 2], [7, 1], [6, 4]],
   ],
 };
 
@@ -191,17 +186,66 @@ export function isNearDoorwayCell(i: number, j: number): boolean {
 }
 
 /**
- * Cells that must stay free of solid blocks: the outer wall ring, corner pockets
- * (so large enemies like the Armored Warden never wedge in corners), doorway
- * aprons, the centre (relic pedestals, stairs, fountain, boss) and player spawn.
+ * Cells that must stay free of solid blocks: the outer wall ring, doorway
+ * aprons, the central 2x2 reward/stairs/boss core and player spawn.
  */
 export function isReservedCell(i: number, j: number): boolean {
   const onPerimeter = i <= 0 || i >= LAYOUT_COLS - 1 || j <= 0 || j >= LAYOUT_ROWS - 1;
-  const nearCorner = (i <= 1 || i >= LAYOUT_COLS - 2) && (j <= 1 || j >= LAYOUT_ROWS - 2);
   const doorApron = isNearDoorwayCell(i, j);
-  const centre = i >= 3 && i <= 6 && j >= 2 && j <= 3;
-  const spawn = i >= 3 && i <= 6 && j >= 4;
-  return onPerimeter || nearCorner || doorApron || centre || spawn;
+  const centre = i >= 4 && i <= 5 && j >= 2 && j <= 3;
+  const spawn = i >= 4 && i <= 5 && j >= 4;
+  return onPerimeter || doorApron || centre || spawn;
+}
+
+/**
+ * Verifies that an obstacle layout stays within block budget (<= 5), only uses
+ * non-reserved interior cells, avoids clumpy blobs, and preserves full 4-way
+ * BFS walkability between every doorway, spawn, centre and floor tile.
+ */
+export function areObstaclesValid(cells: ReadonlyArray<CellCoord>): boolean {
+  if (cells.length > 5) return false;
+  const blocked = new Set<string>();
+  for (const [i, j] of cells) {
+    if (i <= 0 || i >= LAYOUT_COLS - 1 || j <= 0 || j >= LAYOUT_ROWS - 1) return false;
+    if (isReservedCell(i, j) || isNearDoorwayCell(i, j)) return false;
+    const key = `${i},${j}`;
+    if (blocked.has(key)) return false;
+    blocked.add(key);
+  }
+  for (const [i, j] of cells) {
+    let adjObstacles = 0;
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      if (blocked.has(`${i + di},${j + dj}`)) adjObstacles += 1;
+    }
+    if (adjObstacles > 2) return false;
+  }
+
+  // BFS from central core (4, 2) over every walkable cell in the 10x6 interior grid.
+  const visited = new Set<string>(['4,2']);
+  const queue: Array<[number, number]> = [[4, 2]];
+  while (queue.length > 0) {
+    const [cx, cy] = queue.shift()!;
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const ni = cx + di;
+      const nj = cy + dj;
+      if (ni < 0 || ni >= LAYOUT_COLS || nj < 0 || nj >= LAYOUT_ROWS) continue;
+      const key = `${ni},${nj}`;
+      if (blocked.has(key) || visited.has(key)) continue;
+      visited.add(key);
+      queue.push([ni, nj]);
+    }
+  }
+  return visited.size === LAYOUT_COLS * LAYOUT_ROWS - blocked.size;
 }
 
 function cellToObstacle(i: number, j: number, id: number): ObstacleBlueprint {
@@ -228,24 +272,57 @@ function pickFreeCells(
   return chosen;
 }
 
+function listFreeInteriorCells(): Array<[number, number]> {
+  const free: Array<[number, number]> = [];
+  for (let j = 1; j < LAYOUT_ROWS - 1; j += 1) {
+    for (let i = 1; i < LAYOUT_COLS - 1; i += 1) {
+      if (!isReservedCell(i, j)) free.push([i, j]);
+    }
+  }
+  return free;
+}
+
 export function buildObstacles(rng: SeededRng, layout: RoomLayoutId, roomIndex: number): ObstacleBlueprint[] {
-  const cells: Array<[number, number]> = [];
+  if (layout === 'open') return [];
+
+  let cells: Array<[number, number]> = [];
   if (layout === 'scatter') {
-    const free: Array<[number, number]> = [];
-    for (let j = 1; j < LAYOUT_ROWS - 1; j += 1) {
-      for (let i = 1; i < LAYOUT_COLS - 1; i += 1) {
-        if (!isReservedCell(i, j)) {
-          free.push([i, j]);
+    const target = rng.int(1, 5);
+    const pool = rng.shuffle(listFreeInteriorCells());
+    for (const [i, j] of pool) {
+      if (cells.length >= target) break;
+      const next: Array<[number, number]> = [...cells, [i, j]];
+      if (areObstaclesValid(next)) {
+        cells = next;
+      }
+    }
+  } else {
+    const base = rng.pick(LAYOUT_TEMPLATE_GROUPS[layout]);
+    const flipX = rng.next() < 0.5;
+    const flipY = rng.next() < 0.5;
+    const transformed = base.map(([bi, bj]): [number, number] => [
+      flipX ? LAYOUT_COLS - 1 - bi : bi,
+      flipY ? LAYOUT_ROWS - 1 - bj : bj,
+    ]);
+    // Randomly add or trim 1 block for extra room-to-room variety.
+    const roll = rng.next();
+    if (roll < 0.28 && transformed.length > 2) {
+      const dropIdx = rng.int(0, transformed.length - 1);
+      transformed.splice(dropIdx, 1);
+    } else if (roll > 0.72 && transformed.length < 4) {
+      const existing = new Set(transformed.map(([x, y]) => `${x},${y}`));
+      const extraPool = rng.shuffle(listFreeInteriorCells()).filter(([x, y]) => !existing.has(`${x},${y}`));
+      for (const cand of extraPool) {
+        if (areObstaclesValid([...transformed, cand])) {
+          transformed.push(cand);
+          break;
         }
       }
     }
-    cells.push(...rng.shuffle(free).slice(0, rng.int(3, 5)));
-  } else {
-    LAYOUT_MAPS[layout].forEach((row, j) => {
-      for (let i = 0; i < row.length; i += 1) {
-        if (row[i] === '#' && !isReservedCell(i, j)) cells.push([i, j]);
-      }
-    });
+    for (const cand of transformed) {
+      const next: Array<[number, number]> = [...cells, cand];
+      if (areObstaclesValid(next)) cells = next;
+    }
   }
   return cells.map(([i, j], k) => cellToObstacle(i, j, roomIndex * 100 + k));
 }
@@ -258,25 +335,26 @@ function circleHitsObstacle(x: number, y: number, r: number, obstacles: readonly
   });
 }
 
-/** Floor 1's hand-picked layouts: symmetric, readable, and never the same twice in a row. */
-const FLOOR_ONE_LAYOUTS: readonly RoomLayoutId[] = ['pillars', 'diamond', 'columns', 'ledges', 'twin_bars'];
+/** Floor 1's varied layout archetypes: never the same layout twice in a row. */
+const FLOOR_ONE_LAYOUTS: readonly RoomLayoutId[] = ['asymmetric', 'diagonal', 'cover_bar', 'l_cover', 'staggered'];
 
 function pickLayout(
   rng: SeededRng,
   role: 'entrance' | 'boss' | 'room',
   floor: number,
   floorOneSlot = 0,
+  floorOneDeck: readonly RoomLayoutId[] = FLOOR_ONE_LAYOUTS,
 ): RoomLayoutId {
   if (role === 'entrance' && floor === 1) return 'open';
-  if (floor === 1 && role === 'room') return FLOOR_ONE_LAYOUTS[floorOneSlot % FLOOR_ONE_LAYOUTS.length]!;
-  if (role === 'boss') return rng.pick(['open', 'pillars', 'columns'] as const);
+  if (floor === 1 && role === 'room') return floorOneDeck[floorOneSlot % floorOneDeck.length]!;
+  if (role === 'boss') return rng.pick(['open', 'asymmetric', 'diagonal'] as const);
   return rng.pick([
     'open',
-    'pillars',
-    'twin_bars',
-    'ledges',
-    'diamond',
-    'columns',
+    'asymmetric',
+    'diagonal',
+    'cover_bar',
+    'l_cover',
+    'staggered',
     'scatter',
     'scatter',
   ] as const);
@@ -801,14 +879,15 @@ export function buildDailyDungeonMap(
         : 'barrels'
       : dailyHazard;
 
-  // Floor 1 deals its curated layouts out in order (from a daily starting point).
-  let floorOneSlot = createDailyStream(utcDate, 'floor-1-layouts').int(0, 4);
+  // Floor 1 deals a daily-shuffled deck of varied layouts without repeating back-to-back.
+  const floorOneDeck = createDailyStream(utcDate, 'floor-1-layouts').shuffle(FLOOR_ONE_LAYOUTS);
+  let floorOneSlot = 0;
   for (const node of nodes) {
     const roomRng = createDailyStream(utcDate, `floor-${f}-room-${node.roomIndex}`);
     const layoutRng = createDailyStream(utcDate, `floor-${f}-layout-${node.roomIndex}`);
     const propRng = createDailyStream(utcDate, `floor-${f}-prop-${node.roomIndex}`);
     const role = node.id === 0 ? 'entrance' : node.id === bossRoomId ? 'boss' : 'room';
-    const layout = pickLayout(layoutRng, role, f, role === 'room' ? floorOneSlot++ : 0);
+    const layout = pickLayout(layoutRng, role, f, role === 'room' ? floorOneSlot++ : 0, floorOneDeck);
     const obstacles = buildObstacles(layoutRng, layout, node.roomIndex);
     const occupiedCells = new Set(
       obstacles.map((o) => `${Math.round(o.x / CELL_SIZE) - 1},${Math.round(o.y / CELL_SIZE) - 1}`),

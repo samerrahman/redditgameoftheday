@@ -134,7 +134,7 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
     const isTrialForced = dailyRule?.weaponMode === 'locked' && dailyRule.forcedWeapon === id;
     const allowedToday = dailyRule ? isWeaponAllowedByRule(dailyRule, id) : true;
     const card = el('article', 'weapon-card');
-    if (equipped) card.classList.add('is-equipped');
+    if (equipped && allowedToday) card.classList.add('is-equipped');
     if (isTrialForced) card.classList.add('is-daily-trial');
     if (!allowedToday) card.classList.add('is-rule-blocked');
 
@@ -147,10 +147,13 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
 
     const btn = el('button', 'shop-buy-btn');
     btn.type = 'button';
-    if (equipped) {
+    if (!allowedToday) {
+      btn.disabled = true;
+      btn.textContent = 'Unavailable Today';
+    } else if (equipped) {
       btn.disabled = true;
       btn.classList.add('is-equipped-btn');
-      btn.textContent = allowedToday ? 'Equipped' : 'Equipped (Resting Today)';
+      btn.textContent = 'Equipped';
     } else if (owned) {
       btn.classList.add('is-equip-btn');
       btn.textContent = 'Equip';

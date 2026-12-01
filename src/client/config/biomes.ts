@@ -23,6 +23,8 @@ export type BiomeDecor = {
   /** One frame, or a vertical stack (top first) for 2-tile-tall props like trees. */
   frames: BiomeFrame[];
   weight: number;
+  /** Flat floor decals (bones, starfish, clouds) sit on the ground under walking entities. */
+  flat?: boolean | undefined;
 };
 
 export type FloorBiome = {
@@ -76,7 +78,7 @@ export const BIOMES: readonly FloorBiome[] = [
       { sheet: 'keep', frames: ['knight_top', 'knight_bottom'], weight: 3 },
       { sheet: 'keep', frames: ['bookshelf_top', 'bookshelf_bottom'], weight: 2 },
       { sheet: 'keep', frames: ['candles'], weight: 3 },
-      { sheet: 'keep', frames: ['bones'], weight: 2 },
+      { sheet: 'keep', frames: ['bones'], weight: 2, flat: true },
       { sheet: 'keep', frames: ['urns'], weight: 2 },
       { sheet: 'keep', frames: ['rack'], weight: 2 },
     ],
@@ -251,7 +253,7 @@ export const BIOMES: readonly FloorBiome[] = [
       { sheet: 'reef', frames: ['kelp_top', 'kelp_bottom'], weight: 3 },
       { sheet: 'reef', frames: ['coral_fan'], weight: 2 },
       { sheet: 'reef', frames: ['anemone'], weight: 2 },
-      { sheet: 'reef', frames: ['starfish'], weight: 2 },
+      { sheet: 'reef', frames: ['starfish'], weight: 2, flat: true },
       { sheet: 'reef', frames: ['treasure'], weight: 1 },
     ],
     decorCount: [5, 7],
@@ -290,7 +292,7 @@ export const BIOMES: readonly FloorBiome[] = [
     decor: [
       { sheet: 'sky', frames: ['rainbow_top', 'rainbow_bottom'], weight: 2 },
       { sheet: 'sky', frames: ['balloon_top', 'balloon_bottom'], weight: 2 },
-      { sheet: 'sky', frames: ['cloud'], weight: 3 },
+      { sheet: 'sky', frames: ['cloud'], weight: 3, flat: true },
       { sheet: 'sky', frames: ['harp'], weight: 2 },
       { sheet: 'sky', frames: ['sun'], weight: 2 },
     ],

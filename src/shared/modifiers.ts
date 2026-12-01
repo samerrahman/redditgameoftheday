@@ -97,6 +97,66 @@ export const DAILY_MODIFIERS: Record<DailyModifierId, DailyModifier> = {
     coinDropMult: 1.5,
     deathBlast: false,
   },
+  vampiric_strikes: {
+    id: 'vampiric_strikes',
+    banner: 'Heal on Every Kill',
+    description: 'Kills restore 5 HP, enemies deal 25% more damage.',
+    playerDamageMult: 1,
+    enemyDamageMult: 1.25,
+    frictionMult: 1,
+    attackCdMult: 1,
+    attackDamageMult: 1,
+    enemySpeedMult: 1,
+    enemyHpMult: 1,
+    coinDropMult: 1,
+    deathBlast: false,
+    healOnKill: 5,
+  },
+  berserker_fury: {
+    id: 'berserker_fury',
+    banner: 'More Damage at Low Health',
+    description: 'Deal up to +80% damage as your health drops.',
+    playerDamageMult: 1,
+    enemyDamageMult: 1,
+    frictionMult: 1,
+    attackCdMult: 1,
+    attackDamageMult: 1,
+    enemySpeedMult: 1,
+    enemyHpMult: 1,
+    coinDropMult: 1,
+    deathBlast: false,
+    lowHpDamageBonus: 0.8,
+  },
+  heavy_knockback: {
+    id: 'heavy_knockback',
+    banner: 'Double Knockback, Tougher Foes',
+    description: 'Hits knock enemies 2x further, foes have +20% HP.',
+    playerDamageMult: 1,
+    enemyDamageMult: 1,
+    frictionMult: 1,
+    attackCdMult: 1,
+    attackDamageMult: 1,
+    enemySpeedMult: 1,
+    enemyHpMult: 1.2,
+    coinDropMult: 1,
+    deathBlast: false,
+    knockbackMult: 2,
+  },
+  thorns_aura: {
+    id: 'thorns_aura',
+    banner: 'Enemies Take Thorns Damage',
+    description: 'Taking a hit blasts nearby enemies for 24 damage.',
+    playerDamageMult: 1,
+    enemyDamageMult: 1,
+    frictionMult: 1,
+    attackCdMult: 1,
+    attackDamageMult: 1,
+    enemySpeedMult: 1,
+    enemyHpMult: 1,
+    coinDropMult: 1,
+    deathBlast: false,
+    thornsDamage: 24,
+  },
 };
 
 const MODIFIER_LIST = Object.values(DAILY_MODIFIERS).filter(
@@ -105,7 +165,7 @@ const MODIFIER_LIST = Object.values(DAILY_MODIFIERS).filter(
 const HAZARD_TYPES: readonly HazardType[] = ['spikes', 'barrels', 'currents'];
 
 export function getDailyModifier(utcDate: string): DailyModifier {
-  return pickDailyRotation(utcDate, 'meta', MODIFIER_LIST);
+  return pickDailyRotation(utcDate, 'meta-v2', MODIFIER_LIST);
 }
 
 export function getDailyHazard(utcDate: string): HazardType {
@@ -188,7 +248,7 @@ const DAILY_RULE_WEIGHTED_POOL: readonly DailyRule[] = [
 ];
 
 export function getDailyRule(utcDate: string): DailyRule {
-  return pickDailyRotation(utcDate, 'daily-rule', DAILY_RULE_WEIGHTED_POOL);
+  return pickDailyRotation(utcDate, 'daily-rule-v4', DAILY_RULE_WEIGHTED_POOL);
 }
 
 export function isWeaponAllowedByRule(rule: DailyRule, weaponId: WeaponId): boolean {

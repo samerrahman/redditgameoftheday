@@ -560,6 +560,15 @@ export class GameSimulation {
     };
   }
 
+  /** Player damage multiplier including Berserker Fury scaling at low HP. */
+  private getEffectivePlayerDamageMult(): number {
+    const s = this.state;
+    const bonus = s.modifier.lowHpDamageBonus ?? 0;
+    if (bonus <= 0) return s.modifier.playerDamageMult;
+    const missingRatio = Math.max(0, Math.min(1, 1 - s.player.hp / Math.max(1, s.player.maxHp)));
+    return s.modifier.playerDamageMult * (1 + bonus * missingRatio);
+  }
+
   public setPhase(phase: GamePhase): void {
     this.state.phase = phase;
   }
@@ -1177,7 +1186,6 @@ export class GameSimulation {
     enemy.stateTimer = 0.55;
     enemy.spawnShieldTimer = Math.max(enemy.spawnShieldTimer, 0.25);
     s.shakeIntensity = Math.max(s.shakeIntensity, 4);
-    this.addFloatingText(enemy.x, enemy.y - 30, 'MIMIC!', '#f87171', 1.25);
     this.spawnParticles(enemy.x, enemy.y, '#fde047', 10, 150);
   }
 
@@ -1189,7 +1197,6 @@ export class GameSimulation {
     const coins = Math.max(4, Math.round(4 * this.floorScaling.coinMult));
     this.spawnCoins(br.x, br.y - 6, coins, false);
     this.spawnParticles(br.x, br.y, '#fde047', 12, 155);
-    this.addFloatingText(br.x, br.y - 28, `CHEST! +${coins}`, '#fde047', 1.1);
     if (this.lootRng.next() < HEART_CRATE_CHANCE) {
       s.hearts.push({ id: this.nextEntityId++, x: br.x, y: br.y + 26, age: 0 });
     }
@@ -1340,7 +1347,7 @@ export class GameSimulation {
       (1 + WHETSTONE_DAMAGE_PER_LEVEL * whetLv) *
       goldenCoinMult *
       p.damageBonusMult *
-      s.modifier.playerDamageMult;
+      this.getEffectivePlayerDamageMult();
 
     const range = w.range;
     const cleaveArc = (Math.max(1, w.arcDeg) * Math.PI) / 180;
@@ -1503,7 +1510,7 @@ export class GameSimulation {
     const riftLv = p.relics.rift_cleave ?? 0;
     if (riftLv > 0) {
       const waveDmg =
-        (24 + 10 * (riftLv - 1)) * p.damageBonusMult * s.modifier.playerDamageMult;
+        (24 + 10 * (riftLv - 1)) * p.damageBonusMult * this.getEffectivePlayerDamageMult();
       s.projectiles.push({
         id: this.nextEntityId++,
         friendly: true,
@@ -1535,12 +1542,10 @@ export class GameSimulation {
         color: '#38bdf8',
       });
       const dmgMult = 2.5 + 0.25 * (mirrorLv - 1);
-      let reflected = 0;
       for (const proj of s.projectiles) {
         if (proj.friendly) continue;
         const d = Math.hypot(proj.x - p.x, proj.y - p.y);
         if (d <= bubbleRadius) {
-          reflected += 1;
           proj.friendly = true;
           const speed = Math.hypot(proj.vx, proj.vy) * 2.2;
           proj.vx = Math.cos(angle) * speed;
@@ -1550,9 +1555,6 @@ export class GameSimulation {
           proj.ttl = 1.6;
           this.spawnParticles(proj.x, proj.y, '#38bdf8', 5, 110);
         }
-      }
-      if (reflected > 0) {
-        this.addFloatingText(p.x, p.y - 28, 'REFLECT!', '#7dd3fc', 1.05);
       }
     }
   }
@@ -1607,7 +1609,7 @@ export class GameSimulation {
       }
       this.spawnCoins(enemy.x, enemy.y, 2 * goldenLv, true);
       const gildDmg = Math.round(
-        (16 + 8 * (goldenLv - 1)) * p.damageBonusMult * s.modifier.playerDamageMult,
+        (16 + 8 * (goldenLv - 1)) * p.damageBonusMult * this.getEffectivePlayerDamageMult(),
       );
       this.spawnParticles(enemy.x, enemy.y, '#f7df86', 7, 165);
       for (const other of [...s.enemies]) {
@@ -1719,7 +1721,7 @@ export class GameSimulation {
   private triggerArcConduit(sourceEnemy: EnemyEntity, level: number): void {
     const s = this.state;
     const maxTargets = 2 + (level - 1);
-    const dmg = (18 + 8 * (level - 1)) * s.player.damageBonusMult * s.modifier.playerDamageMult;
+    const dmg = (18 + 8 * (level - 1)) * s.player.damageBonusMult * this.getEffectivePlayerDamageMult();
 
     const candidates = s.enemies
       .filter((e) => e.id !== sourceEnemy.id && e.spawnShieldTimer <= 0 && e.leapZ <= 24)
@@ -1744,7 +1746,7 @@ export class GameSimulation {
 
   private triggerVoltNova(x: number, y: number, level: number): void {
     const s = this.state;
-    const dmg = (20 + 8 * (level - 1)) * s.player.damageBonusMult * s.modifier.playerDamageMult;
+    const dmg = (20 + 8 * (level - 1)) * s.player.damageBonusMult * this.getEffectivePlayerDamageMult();
     const radius = 95;
     s.rings.push({
       x,
@@ -1997,7 +1999,7 @@ export class GameSimulation {
       patch.tickTimer -= dt;
       if (patch.tickTimer <= 0) {
         patch.tickTimer = 0.25;
-        const tickDmg = patch.dps * 0.25 * s.player.damageBonusMult * s.modifier.playerDamageMult;
+        const tickDmg = patch.dps * 0.25 * s.player.damageBonusMult * this.getEffectivePlayerDamageMult();
         for (const enemy of [...s.enemies]) {
           if (enemy.spawnShieldTimer > 0 || enemy.leapZ > 24) continue;
           if (Math.hypot(enemy.x - patch.x, enemy.y - patch.y) <= patch.radius + enemy.radius) {
@@ -2075,7 +2077,7 @@ export class GameSimulation {
             enemy.stateTimer = 0.45;
           }
           this.spawnParticles(enemy.x, enemy.y, '#fbbf24', 8, 160);
-          this.damageEnemy(enemy, 14, 0, 0, false, '#fbbf24', 'WALL SLAM!');
+          this.damageEnemy(enemy, 14, 0, 0, false, '#fbbf24');
           if (!s.enemies.includes(enemy)) continue;
         }
       }
@@ -2726,28 +2728,29 @@ export class GameSimulation {
       if (enemy.stateTimer <= 0 && dist <= 380) {
         const next = this.peekAttack(enemy, ['phase_strike', 'shade_fan', 'shade_ring']);
         if (next !== 'phase_strike' && !hasShotLOS) return;
-        this.beginTelegraph(enemy, next, next === 'phase_strike' ? 0.5 : 0.55);
+        this.beginTelegraph(
+          enemy,
+          next,
+          next === 'phase_strike' ? (isBoss ? 0.56 : 0.62) : 0.55,
+        );
       }
     } else if (enemy.state === 'telegraph') {
       enemy.stateTimer -= dt;
-      if (enemy.attackKind !== 'phase_strike' && enemy.stateTimer > 0.14) this.aimAtPlayer(enemy, 0, 0);
+      if (enemy.attackKind === 'phase_strike') {
+        if (enemy.stateTimer > 0.22) {
+          this.aimAtPlayer(enemy, 0, 0);
+        } else {
+          enemy.telegraphLocked = true;
+        }
+      } else if (enemy.stateTimer > 0.14) {
+        this.aimAtPlayer(enemy, 0, 0);
+      }
       if (enemy.stateTimer > 0) return;
       if (enemy.attackKind === 'phase_strike') {
-        // Reappear behind the player (opposite to where they are facing).
-        const fx = s.player.facingX || 0;
-        const fy = s.player.facingY || -1;
-        const flen = Math.max(0.001, Math.hypot(fx, fy));
-        let dest = this.clampPoint(s.player.x - (fx / flen) * 72, s.player.y - (fy / flen) * 72, 40);
-        if (this.pointInObstacle(dest.x, dest.y, enemy.radius)) {
-          dest = this.clampPoint(s.player.x + (fx / flen) * 72, s.player.y + (fy / flen) * 72, 40);
-        }
-        this.spawnParticles(enemy.x, enemy.y, '#a770d6', 8, 110);
-        enemy.x = dest.x;
-        enemy.y = dest.y;
-        this.pushOutOfObstacles(enemy, enemy.radius);
-        enemy.aimAngle = Math.atan2(s.player.y - enemy.y, s.player.x - enemy.x);
+        // Telegraphed shadow dash toward the player instead of an instant teleport.
+        this.spawnParticles(enemy.x, enemy.y, '#a770d6', 7, 110);
         enemy.state = 'attack';
-        enemy.stateTimer = isBoss ? 0.3 : 0.36;
+        enemy.stateTimer = isBoss ? 0.42 : 0.36;
         enemy.attackFired = false;
         return;
       }
@@ -2762,15 +2765,25 @@ export class GameSimulation {
       this.spawnParticles(enemy.x, enemy.y, '#a770d6', 6, 110);
       this.endAttack(enemy, isBoss ? 0.75 : 0.9);
     } else if (enemy.state === 'attack') {
-      // Visible wind-up after reappearing, then a short slash.
+      // Shadow dash forward along the locked aim angle.
+      const dashSpeed = (isBoss ? 470 : 390) * s.modifier.enemySpeedMult;
+      this.moveWithSlide(
+        enemy,
+        Math.cos(enemy.aimAngle) * dashSpeed * dt,
+        Math.sin(enemy.aimAngle) * dashSpeed * dt,
+      );
+      this.contactHit(enemy, 8);
       enemy.stateTimer -= dt;
       if (enemy.stateTimer <= 0) {
-        if (Math.hypot(s.player.x - enemy.x, s.player.y - enemy.y) <= s.player.radius + enemy.radius + 36) {
-          this.damagePlayer(enemy.damage);
-        }
-        this.spawnParticles(enemy.x + Math.cos(enemy.aimAngle) * 24, enemy.y + Math.sin(enemy.aimAngle) * 24, '#d8b4fe', 8, 150);
+        this.spawnParticles(
+          enemy.x + Math.cos(enemy.aimAngle) * 20,
+          enemy.y + Math.sin(enemy.aimAngle) * 20,
+          '#d8b4fe',
+          6,
+          130,
+        );
         if (isBoss) this.fireProjectileRing(enemy, 8, 2, 190, 'shadow', 7);
-        this.endAttack(enemy, isBoss ? 0.7 : 0.85);
+        this.endAttack(enemy, isBoss ? 0.8 : 1.0);
       }
     } else if (enemy.state === 'recover') {
       this.moveWithSlide(enemy, -dirY * orbitDir * enemy.speed * 0.4 * dt, dirX * orbitDir * enemy.speed * 0.4 * dt);
@@ -3121,8 +3134,20 @@ export class GameSimulation {
       this.moveWithSlide(enemy, navDirX * enemy.speed * dt, navDirY * enemy.speed * dt);
       enemy.aimAngle = Math.atan2(navDirY, navDirX);
       if (enemy.stateTimer > 0) return;
-      const next = this.peekAttack(enemy, ['spore_burst', 'spore_lob', 'mushroom_ring']);
-      if (next === 'spore_burst' ? dist <= (isBoss ? 90 : 56) && hasMoveLOS : dist <= 280) {
+      const kit: readonly EnemyAttackKind[] = ['spore_burst', 'spore_lob', 'mushroom_ring'];
+      const burstRange = isBoss ? 105 : 56;
+      const rangedRange = isBoss ? 380 : 280;
+      let next = this.peekAttack(enemy, kit);
+      if (
+        next === 'spore_burst' &&
+        (dist > burstRange || !hasMoveLOS) &&
+        this.kitSize(enemy) > 1 &&
+        dist <= rangedRange
+      ) {
+        enemy.bossPatternIndex += 1;
+        next = this.peekAttack(enemy, kit);
+      }
+      if (next === 'spore_burst' ? dist <= burstRange && hasMoveLOS : dist <= rangedRange) {
         this.beginTelegraph(enemy, next, next === 'spore_burst' ? 0.52 : 0.55);
         enemy.targetX = s.player.x;
         enemy.targetY = s.player.y;
@@ -3758,7 +3783,6 @@ export class GameSimulation {
             enemy.state = 'staggered';
             enemy.stateTimer = 1.2;
           }
-          this.addFloatingText(enemy.x, enemy.y - 34, 'ARMOR BROKEN!', '#fbbf24', 1.15);
           this.spawnParticles(enemy.x, enemy.y, '#fbbf24', 10, 175);
         } else {
           finalDamage *= 0.55;
@@ -3773,9 +3797,10 @@ export class GameSimulation {
     enemy.hp -= rounded;
     if (enemy.dormant && enemy.hp > 0) this.wakeMimic(enemy);
     enemy.hitFlashTimer = 0.09;
+    const kbMult = s.modifier.knockbackMult ?? 1;
     const kbResist = enemy.archetype === 'boss' ? 0.2 : 1;
-    enemy.vx += knockVx * kbResist;
-    enemy.vy += knockVy * kbResist;
+    enemy.vx += knockVx * kbMult * kbResist;
+    enemy.vy += knockVy * kbMult * kbResist;
 
     this.addFloatingText(
       enemy.x + this.fxRng.range(-10, 10),
@@ -3803,7 +3828,6 @@ export class GameSimulation {
       this.maybeDropGem(enemy);
       this.stuckTimers.delete(enemy.id);
       if (enemy.mimic) {
-        this.addFloatingText(enemy.x, enemy.y - 30, 'TREASURE!', '#fde047', 1.1);
         if (this.lootRng.next() < HEART_CRATE_CHANCE) {
           s.hearts.push({ id: this.nextEntityId++, x: enemy.x, y: enemy.y, age: 0 });
         }
@@ -3820,6 +3844,16 @@ export class GameSimulation {
           damage: 16,
           friendly: false,
         });
+      }
+
+      const vampHeal = s.modifier.healOnKill ?? 0;
+      if (vampHeal > 0) {
+        const before = s.player.hp;
+        s.player.hp = Math.min(s.player.maxHp, s.player.hp + vampHeal);
+        const gained = Math.round(s.player.hp - before);
+        if (gained > 0) {
+          this.addFloatingText(s.player.x, s.player.y - 26, `+${gained} HP`, '#4ade80', 1.05);
+        }
       }
 
       return true;
@@ -3840,7 +3874,6 @@ export class GameSimulation {
       vy: Math.sin(ang) * 90,
       age: 0,
     });
-    this.addFloatingText(enemy.x, enemy.y - enemy.radius - 22, 'GEM!', '#f0abfc', 1.2);
     this.spawnParticles(enemy.x, enemy.y, '#e879f9', 12, 150);
   }
 
@@ -3924,7 +3957,6 @@ export class GameSimulation {
 
     if (p.shields > 0) {
       p.shields -= 1;
-      this.addFloatingText(p.x, p.y - 26, 'SHIELDED!', '#38bdf8', 1.1);
       this.spawnParticles(p.x, p.y, '#38bdf8', 10, 145);
       return;
     }
@@ -3934,6 +3966,30 @@ export class GameSimulation {
     s.stats.damageTaken += dmg;
     this.addFloatingText(p.x, p.y - 24, `-${dmg}`, '#ef4444', 1.1);
     this.spawnParticles(p.x, p.y, '#ef4444', 9, 140);
+
+    const thorns = s.modifier.thornsDamage ?? 0;
+    if (thorns > 0) {
+      s.rings.push({
+        x: p.x,
+        y: p.y,
+        radius: p.radius + 6,
+        maxRadius: 115,
+        ttl: 0.2,
+        maxTtl: 0.2,
+        color: '#a3e635',
+      });
+      for (const enemy of [...s.enemies]) {
+        if (enemy.dormant || enemy.spawnShieldTimer > 0 || enemy.leapZ > 24) continue;
+        const dx = enemy.x - p.x;
+        const dy = enemy.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 115 + enemy.radius) {
+          const nx = dist > 0 ? dx / dist : 0;
+          const ny = dist > 0 ? dy / dist : 0;
+          this.damageEnemy(enemy, thorns, nx * 210, ny * 210, false, '#a3e635');
+        }
+      }
+    }
   }
 
   private spawnCoins(x: number, y: number, count: number, magnetized: boolean): void {
@@ -4155,12 +4211,12 @@ export class GameSimulation {
       for (const door of s.doors) {
         const hitDoor =
           door.dir === 'north'
-            ? Math.abs(p.x - ARENA_W / 2) <= 50 && p.y - p.radius <= PLAY_MIN_Y + 10
+            ? Math.abs(p.x - ARENA_W / 2) <= 26 && p.y - p.radius <= PLAY_MIN_Y + 2
             : door.dir === 'south'
-              ? Math.abs(p.x - ARENA_W / 2) <= 50 && p.y + p.radius >= PLAY_MAX_Y - 10
+              ? Math.abs(p.x - ARENA_W / 2) <= 26 && p.y + Math.max(p.radius, 22) >= PLAY_MAX_Y - 2
               : door.dir === 'west'
-                ? Math.abs(p.y - ARENA_H / 2) <= 50 && p.x - p.radius <= PLAY_MIN_X + 10
-                : Math.abs(p.y - ARENA_H / 2) <= 50 && p.x + p.radius >= PLAY_MAX_X - 10;
+                ? Math.abs(p.y - ARENA_H / 2) <= 26 && p.x - p.radius <= PLAY_MIN_X + 2
+                : Math.abs(p.y - ARENA_H / 2) <= 26 && p.x + p.radius >= PLAY_MAX_X - 2;
         if (hitDoor) {
           this.enterMapRoom(door.targetRoomId, 'door', door.dir);
           return;
@@ -4680,8 +4736,9 @@ export class GameSimulation {
 
   private clampToArena(entity: { x: number; y: number; radius?: number }, pad?: number): void {
     const r = pad ?? entity.radius ?? 14;
+    const botPad = Math.max(r, 22);
     entity.x = Math.max(PLAY_MIN_X + r, Math.min(PLAY_MAX_X - r, entity.x));
-    entity.y = Math.max(PLAY_MIN_Y + r, Math.min(PLAY_MAX_Y - r, entity.y));
+    entity.y = Math.max(PLAY_MIN_Y + r, Math.min(PLAY_MAX_Y - botPad, entity.y));
   }
 
   private beginPlayerDeath(): void {
