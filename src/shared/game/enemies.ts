@@ -100,6 +100,8 @@ export type EnemyEntity = {
   dormant?: boolean | undefined;
   /** Spawned by a boss or warden (adds are capped so fights stay readable). */
   isAdd?: boolean | undefined;
+  /** Cooldown before heavy enemies (Armored Warden) can be hit-stunned again. */
+  stunImmuneTimer?: number | undefined;
 };
 
 type EnemyBaseSpec = {

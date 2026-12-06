@@ -229,6 +229,8 @@ export class DungeonScene extends Phaser.Scene {
 
   private roomContainer: Phaser.GameObjects.Container | null = null;
   private prevRoomContainer: Phaser.GameObjects.Container | null = null;
+  private wallCapContainer: Phaser.GameObjects.Container | null = null;
+  private prevWallCapContainer: Phaser.GameObjects.Container | null = null;
   private roomPropSprites: Phaser.GameObjects.Image[] = [];
   private doorSprites = new Map<
     DoorDirection,
@@ -686,9 +688,10 @@ export class DungeonScene extends Phaser.Scene {
   private buildRoomContainer(
     state: GameState,
     openEntryDir: DoorDirection | null,
-  ): Phaser.GameObjects.Container {
+  ): { container: Phaser.GameObjects.Container; wallCap: Phaser.GameObjects.Container } {
     this.releaseRoomProps();
     const container = this.add.container(0, 0).setDepth(0);
+    const wallCap = this.add.container(0, 0).setDepth(14.8);
     const theme = this.bridge.theme;
     const biome = getFloorBiome(state.floor, state.utcDate);
     const rng = createDailyStream(
@@ -701,6 +704,20 @@ export class DungeonScene extends Phaser.Scene {
     const half = tileSize / 2;
     const cols = Math.round(ARENA_W / tileSize);
     const rows = Math.round(ARENA_H / tileSize);
+
+    const dirsToBuild = new Set<DoorDirection>(state.doors.map((d) => d.dir));
+    if (openEntryDir) {
+      dirsToBuild.add(openEntryDir);
+    }
+    const midC = Math.floor(cols / 2);
+    const midR = Math.floor(rows / 2);
+    const isDoorCell = (c: number, r: number): boolean => {
+      if (r === 0 && (c === midC - 1 || c === midC)) return dirsToBuild.has('north');
+      if (r === rows - 1 && (c === midC - 1 || c === midC)) return dirsToBuild.has('south');
+      if (c === 0 && (r === midR - 1 || r === midR)) return dirsToBuild.has('west');
+      if (c === cols - 1 && (r === midR - 1 || r === midR)) return dirsToBuild.has('east');
+      return false;
+    };
 
     this.doorSprites.clear();
     const floorFrames = ['tile_048', 'tile_049', 'tile_050', 'tile_051', 'tile_052', 'tile_053'];
@@ -731,6 +748,7 @@ export class DungeonScene extends Phaser.Scene {
       for (let c = 0; c < cols; c += 1) {
         const cx = c * tileSize + half;
         const cy = r * tileSize + half;
+        const capSide = r >= 1 && (c === 0 || c === cols - 1) && !isDoorCell(c, r);
 
         if (biome.walls && (r === 0 || c === 0 || c === cols - 1)) {
           const frame = r === 0 ? rng.pick(biome.walls.top) : rng.pick(biome.walls.side);
@@ -738,7 +756,7 @@ export class DungeonScene extends Phaser.Scene {
             .image(cx, cy, biome.walls.sheet, frame)
             .setDisplaySize(tileSize + 0.5, tileSize + 0.5)
             .setFlipX(c === cols - 1 && r !== 0);
-          container.add(img);
+          (capSide ? wallCap : container).add(img);
         } else if (r === 0) {
           const wallFrame =
             c === 0
@@ -761,7 +779,7 @@ export class DungeonScene extends Phaser.Scene {
             .image(cx, cy, 'dungeon', sideFrame)
             .setDisplaySize(tileSize + 0.5, tileSize + 0.5)
             .setTint(wallTint);
-          container.add(img);
+          (capSide ? wallCap : container).add(img);
         }
       }
     }
@@ -769,11 +787,12 @@ export class DungeonScene extends Phaser.Scene {
     const botY = ARENA_H - half;
     for (let c = 0; c < cols; c += 1) {
       const cx = c * tileSize + half;
+      const targetLayer = isDoorCell(c, rows - 1) ? container : wallCap;
       if (biome.walls) {
         const img = this.add
           .image(cx, botY, biome.walls.sheet, rng.pick(biome.walls.top))
           .setDisplaySize(tileSize + 0.5, tileSize);
-        container.add(img);
+        targetLayer.add(img);
         continue;
       }
       const botFrame = c === 0 ? 'tile_025' : c === cols - 1 ? 'tile_027' : 'tile_026';
@@ -781,7 +800,7 @@ export class DungeonScene extends Phaser.Scene {
         .image(cx, botY, 'dungeon', botFrame)
         .setDisplaySize(tileSize + 0.5, tileSize)
         .setTint(wallTint);
-      container.add(img);
+      targetLayer.add(img);
     }
 
     // Subtle inner wall shadow framing the playable floor
@@ -799,10 +818,6 @@ export class DungeonScene extends Phaser.Scene {
     this.decalGraphics = decalG;
 
     // Cardinal doorway arches for this room's exits + entry door during transition
-    const dirsToBuild = new Set<DoorDirection>(state.doors.map((d) => d.dir));
-    if (openEntryDir) {
-      dirsToBuild.add(openEntryDir);
-    }
     const doorsAlreadyOpen = state.roomState === 'door_open' || state.roomState === 'boss_choice';
 
     const doorSpec = this.getDoorSpec(biome.monsters);
@@ -849,7 +864,7 @@ export class DungeonScene extends Phaser.Scene {
           .setRotation(-Math.PI / 2);
       }
 
-      container.add([left, right]);
+      (dir !== 'north' && !open ? wallCap : container).add([left, right]);
       this.doorSprites.set(dir, {
         left,
         right,
@@ -873,7 +888,7 @@ export class DungeonScene extends Phaser.Scene {
       container.add(torch);
     }
 
-    return container;
+    return { container, wallCap };
   }
 
   private ensureRoomBackdrop(state: GameState): void {
@@ -897,7 +912,9 @@ export class DungeonScene extends Phaser.Scene {
       const travelDir = state.roomTransitionDir ?? 'north';
       const entryDir = oppositeDirection(travelDir);
       this.prevRoomContainer?.destroy();
+      this.prevWallCapContainer?.destroy();
       this.prevRoomContainer = this.roomContainer;
+      this.prevWallCapContainer = this.wallCapContainer;
       for (const spr of this.breakableSprites.values()) {
         spr.clearTint();
         this.prevRoomContainer.add(spr);
@@ -910,15 +927,21 @@ export class DungeonScene extends Phaser.Scene {
       this.releaseRoomProps(this.prevRoomContainer);
       if (travelDir === 'north') {
         this.prevRoomContainer.setPosition(0, ARENA_H);
+        this.prevWallCapContainer?.setPosition(0, ARENA_H);
       } else if (travelDir === 'south') {
         this.prevRoomContainer.setPosition(0, -ARENA_H);
+        this.prevWallCapContainer?.setPosition(0, -ARENA_H);
       } else if (travelDir === 'east') {
         this.prevRoomContainer.setPosition(-ARENA_W, 0);
+        this.prevWallCapContainer?.setPosition(-ARENA_W, 0);
       } else {
         this.prevRoomContainer.setPosition(ARENA_W, 0);
+        this.prevWallCapContainer?.setPosition(ARENA_W, 0);
       }
       this.transitionEntryDir = entryDir;
-      this.roomContainer = this.buildRoomContainer(state, entryDir);
+      const built = this.buildRoomContainer(state, entryDir);
+      this.roomContainer = built.container;
+      this.wallCapContainer = built.wallCap;
       this.prevEnemies.clear();
       this.transitionGateSlammed = false;
       this.transitionPoppedEnemyIds.clear();
@@ -940,10 +963,15 @@ export class DungeonScene extends Phaser.Scene {
 
     this.prevRoomContainer?.destroy();
     this.prevRoomContainer = null;
+    this.prevWallCapContainer?.destroy();
+    this.prevWallCapContainer = null;
     this.transitionEntryDir = null;
     this.releaseRoomProps();
     this.roomContainer?.destroy();
-    this.roomContainer = this.buildRoomContainer(state, null);
+    this.wallCapContainer?.destroy();
+    const built = this.buildRoomContainer(state, null);
+    this.roomContainer = built.container;
+    this.wallCapContainer = built.wallCap;
     this.prevEnemies.clear();
     this.transitionGateSlammed = true;
     this.transitionPoppedEnemyIds.clear();
@@ -1052,7 +1080,7 @@ export class DungeonScene extends Phaser.Scene {
     });
   }
 
-  /** Scatter props around the room's edge, away from doors, crates, hazards and spawn. */
+  /** Scatter props on north/upper walls (and flat floor decals around edges), away from doors and spawn. */
   private buildBiomeDecor(
     container: Phaser.GameObjects.Container,
     biome: FloorBiome,
@@ -1069,7 +1097,7 @@ export class DungeonScene extends Phaser.Scene {
       ...state.hazards.map((h) => ({ x: h.x, y: h.y })),
       ...state.obstacles.map((o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 })),
     ];
-    const spots: Array<{ c: number; r: number }> = [];
+    const allSpots: Array<{ c: number; r: number }> = [];
     for (let r = 1; r <= rows - 2; r += 1) {
       for (let c = 1; c <= cols - 2; c += 1) {
         const onEdge = r === 1 || r === rows - 2 || c === 1 || c === cols - 2;
@@ -1082,12 +1110,16 @@ export class DungeonScene extends Phaser.Scene {
         const x = c * tileSize + tileSize / 2;
         const y = r * tileSize + tileSize / 2;
         if (blocked.some((b) => Math.hypot(b.x - x, b.y - y) < 64)) continue;
-        spots.push({ c, r });
+        allSpots.push({ c, r });
       }
     }
+    const flatDecor = biome.decor.filter((d) => d.flat);
+    const standingSpots = allSpots.filter((s) => s.r <= 2);
+    const candidateSpots = flatDecor.length > 0 ? allSpots : standingSpots;
     const total = biome.decor.reduce((sum, d) => sum + d.weight, 0);
-    const count = Math.min(spots.length, rng.int(biome.decorCount[0], biome.decorCount[1]));
-    const chosen = rng.shuffle(spots).slice(0, count);
+    const count = Math.min(candidateSpots.length, rng.int(biome.decorCount[0], biome.decorCount[1]));
+    const chosen = rng.shuffle(candidateSpots).slice(0, count);
+    const oneTileStanding = biome.decor.find((d) => d.frames.length === 1 && !d.flat);
     for (const spot of chosen) {
       let roll = rng.next() * total;
       let decor = biome.decor[0]!;
@@ -1098,9 +1130,20 @@ export class DungeonScene extends Phaser.Scene {
           break;
         }
       }
-      // Tall props need a free tile above them; fall back to a 1-tile prop on the top row.
-      if (decor.frames.length > 1 && spot.r <= 1) {
-        decor = biome.decor.find((d) => d.frames.length === 1) ?? decor;
+      // Keep standing props off the south & lower walls (only flat decals belong on lower tiles).
+      if (spot.r > 2 && !decor.flat) {
+        if (flatDecor.length === 0) continue;
+        decor = rng.pick(flatDecor);
+      }
+      // 2-tile tall props belong flush against the north wall (r === 1), never floating lower down.
+      if (decor.frames.length > 1 && spot.r !== 1) {
+        if (oneTileStanding) {
+          decor = oneTileStanding;
+        } else if (flatDecor.length > 0) {
+          decor = rng.pick(flatDecor);
+        } else {
+          continue;
+        }
       }
       const x = spot.c * tileSize + tileSize / 2;
       const baseY = spot.r * tileSize + tileSize / 2;
@@ -1113,7 +1156,8 @@ export class DungeonScene extends Phaser.Scene {
       }
       const shadow = this.add.image(x, baseY + 18, 'dungeon', 'shadow_lg').setScale(PIXEL_SCALE).setAlpha(0.65);
       container.add(shadow);
-      const propDepth = yDepth(baseY + tileSize * 0.46);
+      // North-wall furniture sits flush behind entities walking along the top row.
+      const propDepth = spot.r === 1 ? yDepth(PLAY_MIN_Y + 12) : yDepth(baseY + tileSize * 0.46);
       decor.frames.forEach((frame, i) => {
         const y = baseY - (decor.frames.length - 1 - i) * tileSize;
         const img = this.add
@@ -1135,9 +1179,14 @@ export class DungeonScene extends Phaser.Scene {
       if (this.pendingPortalSwap) {
         this.prevRoomContainer?.destroy();
         this.prevRoomContainer = null;
+        this.prevWallCapContainer?.destroy();
+        this.prevWallCapContainer = null;
         this.releaseRoomProps();
         this.roomContainer?.destroy();
-        this.roomContainer = this.buildRoomContainer(state, null);
+        this.wallCapContainer?.destroy();
+        const built = this.buildRoomContainer(state, null);
+        this.roomContainer = built.container;
+        this.wallCapContainer = built.wallCap;
         this.prevEnemies.clear();
         this.builtRoomKey = this.pendingPortalKey;
         this.pendingPortalSwap = false;
@@ -1146,11 +1195,14 @@ export class DungeonScene extends Phaser.Scene {
         this.prevRoomContainer.destroy();
         this.prevRoomContainer = null;
       }
+      if (this.prevWallCapContainer) {
+        this.prevWallCapContainer.destroy();
+        this.prevWallCapContainer = null;
+      }
       this.transitionEntryDir = null;
       const open = state.roomState === 'door_open' || state.roomState === 'boss_choice';
-      for (const pair of this.doorSprites.values()) {
-        pair.left.setFrame(open ? pair.openL : pair.closedL);
-        pair.right.setFrame(open ? pair.openR : pair.closedR);
+      for (const [dir, pair] of this.doorSprites.entries()) {
+        this.applyDoorFrame(dir, pair, open);
       }
       cam.setZoom(this.baseZoom);
       cam.centerOn(ARENA_W / 2, ARENA_H / 2);
@@ -1167,7 +1219,10 @@ export class DungeonScene extends Phaser.Scene {
       if (state.roomTransitionKind === 'portal' && this.pendingPortalSwap && progress >= 0.48) {
         this.releaseRoomProps();
         this.roomContainer?.destroy();
-        this.roomContainer = this.buildRoomContainer(state, null);
+        this.wallCapContainer?.destroy();
+        const built = this.buildRoomContainer(state, null);
+        this.roomContainer = built.container;
+        this.wallCapContainer = built.wallCap;
         this.prevEnemies.clear();
         this.builtRoomKey = this.pendingPortalKey;
         this.pendingPortalSwap = false;
@@ -1265,8 +1320,7 @@ export class DungeonScene extends Phaser.Scene {
         if (state.roomState === 'combat' && entryDir) {
           const pair = this.doorSprites.get(entryDir);
           if (pair) {
-            pair.left.setFrame(pair.closedL);
-            pair.right.setFrame(pair.closedR);
+            this.applyDoorFrame(entryDir, pair, false);
           }
           cam.shake(40, 0.0012);
           const boomPos =
@@ -1293,9 +1347,14 @@ export class DungeonScene extends Phaser.Scene {
       if (progress >= 0.48 && this.pendingPortalSwap) {
         this.prevRoomContainer?.destroy();
         this.prevRoomContainer = null;
+        this.prevWallCapContainer?.destroy();
+        this.prevWallCapContainer = null;
         this.releaseRoomProps();
         this.roomContainer?.destroy();
-        this.roomContainer = this.buildRoomContainer(state, null);
+        this.wallCapContainer?.destroy();
+        const built = this.buildRoomContainer(state, null);
+        this.roomContainer = built.container;
+        this.wallCapContainer = built.wallCap;
         this.prevEnemies.clear();
         this.builtRoomKey = this.pendingPortalKey;
         this.pendingPortalSwap = false;
@@ -1516,6 +1575,28 @@ export class DungeonScene extends Phaser.Scene {
     sprite.setPosition(x, y).setScale(scale).setVisible(true).play('boom_pop');
   }
 
+  private applyDoorFrame(
+    dir: DoorDirection,
+    pair: {
+      left: Phaser.GameObjects.Image;
+      right: Phaser.GameObjects.Image;
+      openL: string;
+      openR: string;
+      closedL: string;
+      closedR: string;
+    },
+    open: boolean,
+  ): void {
+    pair.left.setFrame(open ? pair.openL : pair.closedL);
+    pair.right.setFrame(open ? pair.openR : pair.closedR);
+    if (dir !== 'north') {
+      const target = open ? this.roomContainer : this.wallCapContainer;
+      if (target && pair.left.parentContainer !== target) {
+        target.add([pair.left, pair.right]);
+      }
+    }
+  }
+
   private syncExitDoor(state: GameState): void {
     const open = state.roomState === 'door_open' || state.roomState === 'boss_choice';
 
@@ -1526,8 +1607,7 @@ export class DungeonScene extends Phaser.Scene {
         state.roomTransitionTimer > 0 &&
         !this.transitionGateSlammed;
       if (pair && !isTransitionEntry) {
-        pair.left.setFrame(open ? pair.openL : pair.closedL);
-        pair.right.setFrame(open ? pair.openR : pair.closedR);
+        this.applyDoorFrame(door.dir, pair, open);
       }
 
       if (!open) continue;

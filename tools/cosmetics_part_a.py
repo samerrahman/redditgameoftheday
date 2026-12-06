@@ -218,27 +218,27 @@ def apply_rim_highlight(
 
 
 def build_crimson() -> dict[str, Image.Image]:
-    """1. Crimson Berserker: rust-crimson bandana + trailing knot tail, eyepatch/scar, diagonal leather bandolier + brass buckle, cuffed boots."""
-    # Base idle_0 (head crown y=3..5, eyes y=9, boots y=16..17)
+    """1. Crimson Berserker: rust-crimson bandana + trailing knot tail, clean two-eye face, diagonal leather bandolier + brass buckle, cuffed boots."""
+    # Base idle_0 (head crown y=3..5, eyes y=9, boots y=16..17, center-overhead lighting)
     base_rows = [
         "....................",  # 0
         "....................",  # 1
         "....................",  # 2
-        "......^#######......",  # 3  crown outline (top-left warm selout)
-        ".....^llrrrrrr#.....",  # 4  rust-crimson bandana lit top-left
-        "....#llrrrrRRRC#....",  # 5  folded bandana + cool shadow right
-        "....#rRRRRRRRRr##...",  # 6  bandana knot forming on right
-        "....#sdsssssL#r#r#..",  # 7  subtle scar nick d on left brow + eyepatch strap L + upper tail
-        "....#sdssssLCL#rR#..",  # 8  eyepatch strap angling to right eye + lower tail
-        "....##sskssLCL##....",  # 9  left eye k (x=8), right leather eyepatch L/C (x=11..13)
+        "......########......",  # 3  crown outline
+        ".....#rllllllr#.....",  # 4  rust-crimson bandana lit top-center
+        "....#rllrrrrllr#....",  # 5  center-overhead bandana highlight + folded crease
+        "....#RrRRRRRRrR##...",  # 6  lower bandana brim + knot forming on right
+        "....#ssssssssss#r#..",  # 7  clear forehead + bandana tail
+        "....#ssssssssss#R#..",  # 8  clean brow + lower bandana tail
+        "....#mssksssksm##...",  # 9  centered symmetric eyes at x=8 and x=12 (no eyepatch)
         "....##dmssssmd##....",  # 10 jawline
-        ".....#BBtRRRRR#.....",  # 11 diagonal stitched leather bandolier starts top-left (x=6..8)
+        ".....#BBtRRRRR#.....",  # 11 diagonal stitched leather bandolier
         "....##RBbtGRRR##....",  # 12 diagonal bandolier + brass buckle top G
         "...#LLRRbBtgBRLL#...",  # 13 cuffed gauntlets + brass buckle g + stitched strap
-        "..#bB#RrrrBBtR#LL#..",  # 14 arms + bandolier reaches right hip
-        "..#LL#RRRRbbtR#bb#..",  # 15 cuffed boot tops + tunic hem
+        "..#bB#RrllBllt#bb#..",  # 14 arms + chest top-center highlight
+        "..#LL#RRRRbbtR#LL#..",  # 15 cuffed boot tops + tunic hem
         "..#####LL##LL#####..",  # 16 dark boot cuffs
-        "...####bb##bb####...",  # 17 leather soles grounded at y=17
+        "...####bb##bb####...",  # 17 symmetric leather soles grounded at y=17
         "....................",  # 18
         "....................",  # 19
     ]
@@ -266,11 +266,12 @@ def build_crimson() -> dict[str, Image.Image]:
         ],
     )
 
-    # Blink frame (left eye closes cleanly to skin mid, knot settles)
+    # Blink frame (both eyes close cleanly to skin mid, knot settles)
     idle3 = set_px(
         idle0,
         [
             (8, 9, CRIMSON_PAL["m"]),
+            (12, 9, CRIMSON_PAL["m"]),
             (16, 7, CRIMSON_PAL["C"]),
             (16, 8, CRIMSON_PAL["#"]),
             (17, 8, None),
@@ -343,18 +344,18 @@ def build_forest() -> dict[str, Image.Image]:
         "....................",  # 0
         "....................",  # 1
         "....................",  # 2
-        "......^#######......",  # 3  sage-moss hood crown
-        ".....^hhMMMMMf#.....",  # 4  lit top-left hood -> deeper right
-        "..###hMMfffffPP#....",  # 5  arrow tip outline + hood brow ridge
-        ".#qq#Mff####ffP#....",  # 6  2 cream fletched arrows peeking over left shoulder!
-        ".#qB#M#ssssss#P#....",  # 7  angled quiver opening B + face inside hood
-        ".#Ub#MssssssssP#....",  # 8  leather quiver body Ub
-        "..#U#MssksssksP#....",  # 9  eyes at x=8,12 y=9
-        "..##BmBbbUUbbbP#....",  # 10 textured brown beard begins (lit left B, dark U)
-        "...##hMbbUBbbMf#....",  # 11 full textured beard + sage hood mantle
-        "...#hMMfffMfzZPP#...",  # 12 asymmetrical bronze leaf clasp zZ on right lapel!
-        "..#hM#MfffffPP#PP#..",  # 13 cloak drape & sleeves
-        "..#Mf#fMMffPPP#fP#..",  # 14 cloak hem
+        "......########......",  # 3  sage-moss hood crown (overhead lit)
+        ".....#MhhhhhhM#.....",  # 4  lit top-center hood -> balanced sage sides
+        "..###MMffffffMM#....",  # 5  arrow tip outline + hood brow ridge
+        ".#qq#Mff####ffM#....",  # 6  2 cream fletched arrows peeking over left shoulder
+        ".#qB#M#ssssss#M#....",  # 7  angled quiver opening B + centered face inside hood
+        ".#Ub#MssssssssM#....",  # 8  leather quiver body Ub
+        "..#U#MssksssksM#....",  # 9  centered eyes at x=8,12 y=9
+        "..##BmBbbBBbbBM#....",  # 10 textured brown beard (overhead highlight across cheeks)
+        "...##hMbbUBbbMh#....",  # 11 full textured beard + sage hood mantle
+        "...#fMMhffffzhPP#...",  # 12 bronze leaf clasp + balanced mantle highlight
+        "..#MM#MfffffMM#MM#..",  # 13 cloak drape & sleeves
+        "..#Mf#fMMMMffM#fM#..",  # 14 cloak hem
         "..#fP#PPffffPP#PP#..",  # 15 cloak lower fold
         "..#####PP##PP#####..",  # 16 dark pine boots
         "...####ff##ff####...",  # 17 dark pine soles grounded at y=17
@@ -436,13 +437,13 @@ def build_viking() -> dict[str, Image.Image]:
         "....................",  # 0
         "....................",  # 1
         "....................",  # 2
-        "..##...#######......",  # 3  intact left horn tip (x=2,3); right horn chipped shorter!
-        ".#Vv#.~wccIIIS#.#...",  # 4  left horn curves cleanly; right horn notched at x=15
-        ".#vVvSwccIIISSSvp#..",  # 5  horns socketed into slate-iron helm (S); chipped right horn
-        "..###ccIISSSISvp#...",  # 6  helm brow band + right horn base connected cleanly
-        "...##ccIIIIIIcc##...",  # 7  clean steel brow rim (open face below)
+        "..##...#######......",  # 3  intact left horn tip; right horn chipped shorter
+        ".#Vv#.#Icwwwwc#.#...",  # 4  overhead steel crown highlight w across top center
+        ".#vVvSIccIIIIcIvp#..",  # 5  horns socketed into slate-iron helm (S); chipped right horn
+        "..###IIccIIIIIIvp#..",  # 6  helm brow band
+        "...##ccIIwIIcc###...",  # 7  clean steel brow rim (open face below)
         "....#sssssssss#.....",  # 8  clear open forehead/cheeks
-        "....#sskssskss#.....",  # 9  clean dark eyes at x=8,12
+        "....#sskssskss#.....",  # 9  clean centered dark eyes at x=8,12
         "....#mBbbbbbbm#.....",  # 10 tidy russet beard (no white obstruction on face)
         "....#PpbBbbBtt#.....",  # 11 beard over muted slate-taupe collar & tunic
         "..##VVvpBbbttII#....",  # 12 wolf-pelt mantle draped cleanly on left shoulder only
@@ -519,22 +520,22 @@ def build_viking() -> dict[str, Image.Image]:
 
 
 def build_royal() -> dict[str, Image.Image]:
-    """4. Royal Archmage: muted plum-violet mantle with warm antique-gold filigree (ochre->russet), tilted gold brooch, tucked spell scroll on hip, warm eye glow."""
+    """4. Royal Archmage: centered eyes (x=8,12), center-overhead antique-gold hair highlight, muted plum-violet mantle with filigree, brooch, tucked scroll."""
     base_rows = [
         "....................",  # 0
         "....................",  # 1
         "....................",  # 2
-        "......^#######......",  # 3  swept antique-gold hair crown (matches hat alignment)
-        ".....^ggGGGGGo#.....",  # 4  warm ochre-gold hair -> russet shadow
-        "....#ggGggggGGo#....",  # 5  asymmetric hair parting
-        "....#gssssssssGo#...",  # 6  side locks framing face (head x=4..15)
-        "....#gssssssssGo#...",  # 7  forehead softly framed by hair (no harsh inner walls)
-        "....#GssskssskGo#...",  # 8  tall crisp eyes (upper pixel)
-        "....#GssskssskGo#...",  # 9  eyes aligned with hero/wizard brim at x=8,12
-        "....#o#dmddmd#o#....",  # 10 jawline shadow
-        "....#iiGVVVVGNN#....",  # 11 high plum-violet mantle + antique-gold filigree
-        "...#iivgVVqgVVNN#...",  # 12 tilted gold brooch g/q offset right-of-center (x=10,11)
-        "..#ivv#vVVVVV#pP##..",  # 13 tucked parchment spell scroll (p/P) on right hip!
+        ".....###########....",  # 3  symmetric crown outline centered at x=10
+        "....#GgggggggggG#...",  # 4  center-overhead antique-gold crown highlight
+        "....#GgGgggggGgG#...",  # 5  balanced side locks
+        "....#GsssssssssG#...",  # 6  symmetric cheeks inside hair
+        "....#GsssssssssG#...",  # 7  clear forehead
+        "....#GsskssskssG#...",  # 8  centered eyes at x=8 and x=12 (2px skin + 1px hair on both sides)
+        "....#GsskssskssG#...",  # 9  centered eyes at x=8 and x=12 (lower pixel)
+        ".....##dmdddmd##....",  # 10 jawline shadow centered at x=10
+        "....#iiGVVVVGii#....",  # 11 overhead-lit plum-violet shoulders + filigree
+        "...#iivgVVqgVvii#...",  # 12 tilted gold brooch g/q
+        "..#ivv#vVVVVV#pP##..",  # 13 tucked parchment spell scroll (p/P) on hip
         "..#vvV#gGoVVV#pPo#..",  # 14 gold filigree trim + scroll tied with russet ribbon o
         "...#VV#VVVVNN#PP#...",  # 15 mantle tails + scroll base
         "...###gG#NN#Gg###...",  # 16 antique-gold trimmed robe hem & boots
@@ -548,16 +549,16 @@ def build_royal() -> dict[str, Image.Image]:
     idle2 = set_px(
         idle0,
         [
-            (7, 9, ROYAL_PAL["e"]),    # subtle warm arcane eye glint next to crisp pupils
+            (7, 9, ROYAL_PAL["e"]),    # symmetric warm eye glint flanks
             (13, 9, ROYAL_PAL["e"]),
-            (10, 12, ROYAL_PAL["y"]),  # tilted brooch spark
+            (10, 12, ROYAL_PAL["y"]),  # brooch spark
             (11, 12, ROYAL_PAL["q"]),
             (7, 14, ROYAL_PAL["g"]),   # filigree glint
             (14, 13, ROYAL_PAL["y"]),  # scroll parchment sheen
         ],
     )
 
-    # Blink frame (softly closes eyes to skin mid)
+    # Blink frame (softly closes centered eyes to skin mid)
     idle3 = set_px(
         idle0,
         [
@@ -620,13 +621,13 @@ def build_shadow() -> dict[str, Image.Image]:
         "....................",  # 0
         "....................",  # 1
         "....................",  # 2
-        "......~#######......",  # 3  deep slate-indigo hooded cowl
-        ".....~hhiIIIID#.....",  # 4  lit top-left edge -> cool abyssal shadow right
-        "....#hiIIIIIIID#....",  # 5  cowl folds
-        "....#iI######ID#....",  # 6  cowl brow opening
-        "....#I#DDDDDD#D#....",  # 7  deep shadowed eye recess
-        "....#I#DzDDDz#D#....",  # 8  sharp cyan eye glints centered at x=8,12!
-        "....#I#DkiiID#D#....",  # 9  asymmetric face wrap higher on right cheek (x=10..12)
+        "......########......",  # 3  deep slate-indigo hooded cowl
+        ".....#IhhhhhhI#.....",  # 4  center-overhead lit cowl crown -> balanced slate flanks
+        "....#IiIIIIIIIi#....",  # 5  symmetric cowl folds
+        "....#II######II#....",  # 6  cowl brow opening
+        "....#I#DDDDDD#I#....",  # 7  deep shadowed eye recess
+        "....#I#DzDDDz#I#....",  # 8  sharp cyan eye glints centered at x=8,12
+        "....#I#DkiiID#I#....",  # 9  asymmetric face wrap higher on right cheek (x=10..12)
         "....##iIiIiii##.....",  # 10 lower wrap diagonal fold
         ".....#RrrrCCr###....",  # 11 muted crimson scarf neck + start of right tail
         "....#RrIIIIIrRrR#...",  # 12 scarf knot & flowing tail trailing right!

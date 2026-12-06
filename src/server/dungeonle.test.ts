@@ -2638,5 +2638,147 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       simSrc.includes('enemy.stateTimer = 0.50;'),
       'King Mimic 2nd chomp_chain dash telegraph must give player time to react',
     );
+    assert.ok(
+      sceneSrc.includes('wallCapContainer') && sceneSrc.includes('.setDepth(14.8)'),
+      'DungeonScene must render outer side/south walls on foreground wallCapContainer above entities/weapons',
+    );
+    assert.ok(
+      sceneSrc.includes('spot.r > 2 && !decor.flat') &&
+        sceneSrc.includes('decor.frames.length > 1 && spot.r !== 1'),
+      'buildBiomeDecor must keep standing props off south wall and place 2-tile tall props only against north wall',
+    );
+  });
+
+  void it('gives Armored Warden (elite_charger) heavy poise during attacks and a stun cooldown while preserving wall-crash staggers', () => {
+    const profile = createDefaultProfile();
+    const sim = new GameSimulation('2026-11-20', profile);
+    sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    sim.state.player.relics.concussion = 1;
+    sim.state.obstacles = [];
+
+    const warden = createEnemy(9001, 'elite_charger', 360, 260, 1, 1, 1, 1);
+    warden.spawnShieldTimer = 0;
+    warden.state = 'telegraph';
+    warden.stateTimer = 0.4;
+    warden.attackKind = 'charge';
+    sim.state.enemies = [warden];
+    sim.state.totalWaves = 1;
+
+    sim.state.player.x = 360;
+    sim.state.player.y = 320;
+    sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
+    assert.equal(warden.state, 'telegraph', 'Warden must not be staggered out of telegraph');
+
+    const cdFrames = Math.ceil((ATTACK_CD * sim.state.modifier.attackCdMult) / FIXED_DT) + 2;
+    stepFrames(sim, cdFrames, () => idleInput());
+
+    warden.x = 360;
+    warden.y = 260;
+    warden.state = 'attack';
+    warden.attackKind = 'charge';
+    warden.aimAngle = 0;
+    warden.stateTimer = 0.4;
+    sim.state.player.x = 360;
+    sim.state.player.y = 320;
+    sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
+    assert.equal(warden.state, 'attack', 'Warden must not be staggered mid-charge');
+
+    stepFrames(sim, cdFrames, () => idleInput());
+    warden.x = 360;
+    warden.y = 260;
+    warden.state = 'chase';
+    warden.stateTimer = 0;
+    sim.state.player.x = 360;
+    sim.state.player.y = 320;
+    sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
+    assert.equal(warden.state, 'staggered', 'Warden can still be staggered while chasing');
+    assert.ok(warden.stateTimer > 0 && warden.stateTimer <= 0.16, 'Warden stun duration should be halved');
+    assert.ok((warden.stunImmuneTimer ?? 0) > 1.0, 'Warden should gain a stun-immunity cooldown');
+
+    stepFrames(sim, cdFrames, () => idleInput());
+    warden.x = 360;
+    warden.y = 260;
+    warden.state = 'chase';
+    sim.state.player.x = 360;
+    sim.state.player.y = 320;
+    sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
+    assert.equal(warden.state, 'chase', 'Warden cannot be stun-locked while stunImmuneTimer is active');
+
+    // Baiting a charge into the arena wall must still reliably stagger Warden.
+    sim.state.hitstopTimer = 0;
+    warden.state = 'attack';
+    warden.attackKind = 'charge';
+    warden.aimAngle = Math.PI;
+    warden.stateTimer = 0.4;
+    warden.x = PLAY_MIN_X + warden.radius + 3;
+    warden.y = 260;
+    sim.step(idleInput());
+    assert.equal(warden.state, 'staggered', 'Crashing into a wall must still stagger Warden');
+    assert.ok(warden.stateTimer >= 0.78, `Expected ~0.8s wall-crash stagger, got ${warden.stateTimer}`);
+  });
+
+  void it('keeps chests, dormant mimics, crates, fountains, and pedestals solid while still opening chests on bump', () => {
+    const profile = createDefaultProfile();
+    const sim = new GameSimulation('2026-11-20', profile);
+    sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    sim.state.enemies = [];
+    sim.state.obstacles = [];
+    sim.state.roomState = 'door_open';
+
+    const p = sim.state.player;
+    sim.state.breakables = [
+      { id: 9101, kind: 'chest', x: 340, y: 240, hp: 99, maxHp: 99, radius: 18, hitFlash: 0, opened: false },
+      { id: 9102, kind: 'crate', x: 460, y: 240, hp: 30, maxHp: 30, radius: 16, hitFlash: 0 },
+    ];
+    p.x = 340;
+    p.y = 240;
+    sim.step(idleInput());
+    assert.equal(sim.state.breakables[0]!.opened, true, 'bumping a closed chest must still open it');
+    assert.ok(
+      Math.hypot(p.x - 340, p.y - 244) >= p.radius + 14.5,
+      'player must be pushed out of the chest collider even after it opens',
+    );
+
+    p.x = 460;
+    p.y = 240;
+    sim.step(idleInput());
+    assert.ok(
+      Math.hypot(p.x - 460, p.y - 244) >= p.radius + 14.5,
+      'player cannot walk through unbroken crates',
+    );
+
+    const dormantMimic = createEnemy(9103, 'chaser', 240, 240, 1, 1, 1, 1);
+    dormantMimic.dormant = true;
+    dormantMimic.mimic = true;
+    dormantMimic.spawnShieldTimer = 0;
+    sim.state.enemies = [dormantMimic];
+    p.x = 240;
+    p.y = 240;
+    sim.step(idleInput());
+    assert.ok(
+      Math.hypot(p.x - 240, p.y - 244) >= p.radius + 14.5,
+      'player cannot overlap a dormant mimic collider',
+    );
+    sim.state.enemies = [];
+
+    sim.state.fountain = { x: 340, y: 180, used: false, healAmount: 25 };
+    p.x = 340;
+    p.y = 180;
+    sim.step(idleInput());
+    assert.ok(
+      Math.hypot(p.x - 340, p.y - 186) >= p.radius + 16.5,
+      'player cannot walk inside the fountain collider',
+    );
+
+    sim.state.pedestals = [
+      { id: 9104, relic: RELICS.whetstone, nextLevel: 1, x: 340, y: 300, claimProgress: 0, hovered: false },
+    ];
+    p.x = 340;
+    p.y = 300;
+    sim.step(idleInput());
+    assert.ok(
+      Math.hypot(p.x - 340, p.y - 308) >= p.radius + 12.5,
+      'player cannot walk through pedestal plinths',
+    );
   });
 });

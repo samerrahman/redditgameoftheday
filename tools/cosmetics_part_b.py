@@ -99,9 +99,9 @@ def add_rim_highlight(
                 top_empty = y == 0 or px[x, y - 1][3] < 128
                 left_empty = x == 0 or px[x - 1, y][3] < 128
                 right_empty = x == w - 1 or px[x + 1, y][3] < 128
-                if top_empty or left_empty:
+                if top_empty or left_empty or right_empty:
                     lit_hits.append((x, y))
-                elif right_empty and trail_col is not None:
+                elif False and right_empty and trail_col is not None:
                     trail_hits.append((x, y))
     for x, y in lit_hits:
         px[x, y] = lit_col
@@ -185,23 +185,28 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
     base = set_pixels(
         base,
         [
-            # Smooth cel-shaded chestnut hair (warm highlight top-left, cool umber shadow bottom-right)
-            (6, 4, HERO_PAL["h"]), (7, 4, HERO_PAL["h"]), (8, 4, HERO_PAL["h"]),
-            (9, 4, HERO_PAL["b"]), (10, 4, HERO_PAL["b"]), (11, 4, HERO_PAL["b"]),
-            (12, 4, HERO_PAL["b"]), (13, 4, HERO_PAL["u"]),
-            (6, 5, HERO_PAL["h"]), (7, 5, HERO_PAL["b"]), (8, 5, HERO_PAL["b"]),
+            # Center-overhead cel-shaded chestnut hair (lit across top crown, balanced temples)
+            (6, 4, HERO_PAL["b"]), (7, 4, HERO_PAL["h"]), (8, 4, HERO_PAL["h"]),
+            (9, 4, HERO_PAL["h"]), (10, 4, HERO_PAL["h"]), (11, 4, HERO_PAL["h"]),
+            (12, 4, HERO_PAL["h"]), (13, 4, HERO_PAL["b"]),
+            (6, 5, HERO_PAL["b"]), (7, 5, HERO_PAL["h"]), (8, 5, HERO_PAL["b"]),
             (9, 5, HERO_PAL["b"]), (10, 5, HERO_PAL["b"]), (11, 5, HERO_PAL["b"]),
-            (12, 5, HERO_PAL["u"]), (13, 5, HERO_PAL["u"]),
+            (12, 5, HERO_PAL["h"]), (13, 5, HERO_PAL["b"]),
             # Face & eyes (x=8, x=12, y=8..9)
             (5, 6, HERO_PAL["b"]), (6, 6, HERO_PAL["m"]),
             (13, 6, HERO_PAL["m"]), (14, 6, HERO_PAL["b"]), (15, 6, HERO_PAL["#"]),
             (8, 8, HERO_PAL["k"]), (12, 8, HERO_PAL["k"]),
             (8, 9, HERO_PAL["k"]), (12, 9, HERO_PAL["k"]),
+            # Symmetric chest tunic top highlight -> waist shade
+            (7, 13, HERO_PAL["t"]), (8, 13, HERO_PAL["t"]), (9, 13, HERO_PAL["t"]),
+            (10, 13, HERO_PAL["t"]), (11, 13, HERO_PAL["t"]), (12, 13, HERO_PAL["t"]),
+            (7, 14, HERO_PAL["T"]), (8, 14, HERO_PAL["T"]), (9, 14, HERO_PAL["T"]),
+            (10, 14, HERO_PAL["T"]), (11, 14, HERO_PAL["T"]), (12, 14, HERO_PAL["T"]),
             # Stitched leather belt + tarnished brass buckle at y=15
             (6, 15, HERO_PAL["u"]), (7, 15, HERO_PAL["b"]), (8, 15, HERO_PAL["u"]),
             (9, 15, HERO_PAL["C"]), (10, 15, HERO_PAL["h"]),
             (11, 15, HERO_PAL["u"]), (12, 15, HERO_PAL["b"]), (13, 15, HERO_PAL["u"]),
-            # Iron shoulder pad (left, x=3..5)
+            # Iron shoulder pad (left, x=3..5, top-lit)
             (3, 13, HERO_PAL["C"]), (4, 13, HERO_PAL["i"]), (5, 13, HERO_PAL["I"]),
             (3, 14, HERO_PAL["i"]), (4, 14, HERO_PAL["I"]), (5, 14, HERO_PAL["I"]),
             (3, 15, HERO_PAL["I"]), (4, 15, HERO_PAL["I"]),
@@ -528,20 +533,20 @@ def _build_gold_frames() -> dict[str, Image.Image]:
             "....................",
             "....................",
             "......########......",
-            ".....#CCyyyygG#.....",
-            "....##CyyygggG##....",
-            "....#CyygggggGo#....",
+            ".....#yCyyyyCy#.....",
+            "....##gyyyyyyg##....",
+            "....#GggggggggG#....",
             "....#yygkkgykgG#....",
             "....#ygkvkGvkvG#....",
             "....##ggokGokGo#....",
             ".....#oGGooGGo#.....",
             "...##.#o#####o#.....",
-            "..#Cy#CCyyyygGo#....",
-            "..#ygg#ygggGGgGR#...",
+            "..#Cy#GgyyyyggG#....",
+            "..#ygg#ggggggggR#...",
             "..#gGG#gGrrrrGoRX#..",
             "...#oo#GgrXXrgGRX#..",
-            "....###GG####GG##...",
-            ".....##gG#..#Go#....",
+            "....###Gg####gG##...",
+            ".....##gG#..#Gg#....",
             "......###....###....",
             "....................",
         ],
@@ -550,30 +555,31 @@ def _build_gold_frames() -> dict[str, Image.Image]:
     base = set_pixels(
         base,
         [
-            # Clean centered Paladin T-visor: horizontal slit at y=8 (x=7..12) + T-stem at y=9 (x=9..10)
-            (6, 7, GOLD_PAL["y"]), (7, 7, GOLD_PAL["y"]), (8, 7, GOLD_PAL["y"]), (9, 7, GOLD_PAL["g"]), (10, 7, GOLD_PAL["g"]), (11, 7, GOLD_PAL["g"]), (12, 7, GOLD_PAL["G"]), (13, 7, GOLD_PAL["G"]),
-            (6, 8, GOLD_PAL["y"]), (7, 8, GOLD_PAL["k"]), (8, 8, GOLD_PAL["v"]), (9, 8, GOLD_PAL["k"]), (10, 8, GOLD_PAL["k"]), (11, 8, GOLD_PAL["k"]), (12, 8, GOLD_PAL["v"]), (13, 8, GOLD_PAL["G"]),
-            (6, 9, GOLD_PAL["g"]), (7, 9, GOLD_PAL["g"]), (8, 9, GOLD_PAL["g"]), (9, 9, GOLD_PAL["k"]), (10, 9, GOLD_PAL["k"]), (11, 9, GOLD_PAL["G"]), (12, 9, GOLD_PAL["G"]), (13, 9, GOLD_PAL["o"]),
+            # Clean centered Paladin T-visor with center-overhead brow & cheek shading:
+            (6, 7, GOLD_PAL["g"]), (7, 7, GOLD_PAL["y"]), (8, 7, GOLD_PAL["y"]), (9, 7, GOLD_PAL["y"]), (10, 7, GOLD_PAL["y"]), (11, 7, GOLD_PAL["y"]), (12, 7, GOLD_PAL["y"]), (13, 7, GOLD_PAL["g"]),
+            (6, 8, GOLD_PAL["G"]), (7, 8, GOLD_PAL["k"]), (8, 8, GOLD_PAL["v"]), (9, 8, GOLD_PAL["k"]), (10, 8, GOLD_PAL["k"]), (11, 8, GOLD_PAL["k"]), (12, 8, GOLD_PAL["v"]), (13, 8, GOLD_PAL["G"]),
+            (6, 9, GOLD_PAL["G"]), (7, 9, GOLD_PAL["g"]), (8, 9, GOLD_PAL["g"]), (9, 9, GOLD_PAL["k"]), (10, 9, GOLD_PAL["k"]), (11, 9, GOLD_PAL["g"]), (12, 9, GOLD_PAL["g"]), (13, 9, GOLD_PAL["G"]),
             # Solid gorget collar (y=11) separating helm from breastplate cleanly
-            (6, 11, GOLD_PAL["o"]), (7, 11, GOLD_PAL["C"]), (8, 11, GOLD_PAL["y"]), (9, 11, GOLD_PAL["g"]),
-            (10, 11, GOLD_PAL["g"]), (11, 11, GOLD_PAL["G"]), (12, 11, GOLD_PAL["o"]), (13, 11, GOLD_PAL["o"]),
-            # Compact asymmetric left shoulder pauldron (x=3..6, y=11..14) with 1px battle dent at (4,11)
+            (6, 11, GOLD_PAL["o"]), (7, 11, GOLD_PAL["g"]), (8, 11, GOLD_PAL["y"]), (9, 11, GOLD_PAL["y"]),
+            (10, 11, GOLD_PAL["y"]), (11, 11, GOLD_PAL["y"]), (12, 11, GOLD_PAL["g"]), (13, 11, GOLD_PAL["o"]),
+            # Compact shoulder pauldron (left, top-lit)
             (2, 11, None), (3, 11, GOLD_PAL["#"]), (4, 11, None), (5, 11, GOLD_PAL["#"]),
-            (2, 12, GOLD_PAL["#"]), (3, 12, GOLD_PAL["C"]), (4, 12, GOLD_PAL["o"]), (5, 12, GOLD_PAL["y"]), (6, 12, GOLD_PAL["y"]),
-            (2, 13, GOLD_PAL["#"]), (3, 13, GOLD_PAL["y"]), (4, 13, GOLD_PAL["g"]), (5, 13, GOLD_PAL["G"]), (6, 13, GOLD_PAL["g"]),
+            (2, 12, GOLD_PAL["#"]), (3, 12, GOLD_PAL["y"]), (4, 12, GOLD_PAL["o"]), (5, 12, GOLD_PAL["y"]), (6, 12, GOLD_PAL["y"]),
+            (2, 13, GOLD_PAL["#"]), (3, 13, GOLD_PAL["g"]), (4, 13, GOLD_PAL["g"]), (5, 13, GOLD_PAL["G"]), (6, 13, GOLD_PAL["g"]),
             (2, 14, None), (3, 14, GOLD_PAL["#"]), (4, 14, GOLD_PAL["G"]), (5, 14, GOLD_PAL["o"]), (6, 14, GOLD_PAL["#"]),
             (3, 15, None), (4, 15, GOLD_PAL["#"]), (5, 15, GOLD_PAL["#"]),
-            # Right shoulder armor + trailing dusty-crimson cape (x=14..17, y=12..16)
-            (14, 12, GOLD_PAL["g"]), (15, 12, GOLD_PAL["r"]), (16, 12, GOLD_PAL["#"]),
-            (14, 13, GOLD_PAL["G"]), (15, 13, GOLD_PAL["r"]), (16, 13, GOLD_PAL["R"]), (17, 13, GOLD_PAL["#"]),
-            (14, 14, GOLD_PAL["o"]), (15, 14, GOLD_PAL["R"]), (16, 14, GOLD_PAL["R"]), (17, 14, GOLD_PAL["#"]),
+            # Right shoulder armor + trailing dusty-crimson cape
+            (14, 12, GOLD_PAL["y"]), (15, 12, GOLD_PAL["r"]), (16, 12, GOLD_PAL["#"]),
+            (14, 13, GOLD_PAL["g"]), (15, 13, GOLD_PAL["r"]), (16, 13, GOLD_PAL["R"]), (17, 13, GOLD_PAL["#"]),
+            (14, 14, GOLD_PAL["G"]), (15, 14, GOLD_PAL["R"]), (16, 14, GOLD_PAL["R"]), (17, 14, GOLD_PAL["#"]),
             (14, 15, GOLD_PAL["G"]), (15, 15, GOLD_PAL["R"]), (16, 15, GOLD_PAL["X"]), (17, 15, GOLD_PAL["#"]),
             (15, 16, GOLD_PAL["X"]), (16, 16, GOLD_PAL["#"]),
             (15, 17, GOLD_PAL["#"]),
-            # Grounded sabatons at y=17 (x=6..8, x=11..13)
+            # Symmetric forward-facing sabatons at y=16..18 (left x=6..7, right x=12..13, mirroring cleanly!)
+            (6, 16, GOLD_PAL["y"]), (7, 16, GOLD_PAL["g"]), (12, 16, GOLD_PAL["g"]), (13, 16, GOLD_PAL["y"]),
             (5, 17, GOLD_PAL["#"]), (6, 17, GOLD_PAL["g"]), (7, 17, GOLD_PAL["G"]), (8, 17, GOLD_PAL["#"]),
             (9, 17, None), (10, 17, None),
-            (11, 17, GOLD_PAL["#"]), (12, 17, GOLD_PAL["G"]), (13, 17, GOLD_PAL["o"]), (14, 17, GOLD_PAL["#"]),
+            (11, 17, GOLD_PAL["#"]), (12, 17, GOLD_PAL["G"]), (13, 17, GOLD_PAL["g"]), (14, 17, GOLD_PAL["#"]),
             (5, 18, None), (6, 18, GOLD_PAL["#"]), (7, 18, GOLD_PAL["#"]), (8, 18, None),
             (11, 18, None), (12, 18, GOLD_PAL["#"]), (13, 18, GOLD_PAL["#"]), (14, 18, None),
         ],
@@ -700,11 +706,11 @@ def _build_skeleton_frames() -> dict[str, Image.Image]:
             "....................",
             "....................",
             "......########......",
-            ".....#Cbbbbbbl#.....",
-            "....##Cbbbbbbll#....",
-            "....#CbbbbbbblL#....",
-            "....#bbbbCbbbbl#....",
-            "....#bkkbbkkbbl#....",
+            ".....#lCbbbbCl#.....",
+            "....##lbbbbbbbl##...",
+            "....#lbbbbbbbbl#....",
+            "....#bbbbbbbbbL#....",
+            "....#bkkbbkkbbL#....",
             "....##kekbkekl##....",
             ".....#bCkbkCbl#.....",
             ".....###Cbb###......",
@@ -872,14 +878,14 @@ def _build_phantom_frames() -> dict[str, Image.Image]:
             "....................",
             "....................",
             "......########......",
-            ".....#mmfffftd#.....",
-            "....##mffffttd##....",
-            "....#mf######td#....",
-            "....#mfkkkkkktd#....",
-            "....#mtkgkkkgt#.....",
-            "....#mtkmkkkmt#.....",
-            "....##mffffffd##....",
-            "...##mffffffttd#....",
+            ".....#dmmffmmd#.....",
+            "....##dffffffd##....",
+            "....#df######fd#....",
+            "....#dfkkkkkkfd#....",
+            "....#dtkgkkkgtd#....",
+            "....#dtkmkkkmtd#....",
+            "....##tfffffft##....",
+            "...##tffffffftd#....",
             "..#mmffffftttdd##...",
             "..#mfffffftttddd#...",
             "..##ffftttddttd##...",

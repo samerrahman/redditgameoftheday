@@ -1267,6 +1267,7 @@ export class GameSimulation {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     this.pushOutOfObstacles(p, p.radius);
+    this.pushOutOfSolidProps(p, p.radius);
 
     if (p.cosmetic === 'neon_trail' && Math.hypot(p.vx, p.vy) > 120) {
       p.trailSpawnTimer -= dt;
@@ -1571,6 +1572,21 @@ export class GameSimulation {
     return Math.max(base, fromRelic);
   }
 
+  /** Apply melee/relic hit-stagger, respecting Armored Warden heavy poise and cooldown. */
+  private applyHitStun(enemy: EnemyEntity, stunSec: number): void {
+    if (stunSec <= 0 || enemy.archetype === 'boss') return;
+    if (enemy.archetype === 'elite_charger') {
+      if (enemy.state === 'telegraph' || enemy.state === 'attack') return;
+      if ((enemy.stunImmuneTimer ?? 0) > 0) return;
+      enemy.state = 'staggered';
+      enemy.stateTimer = Math.max(enemy.stateTimer, stunSec * 0.5);
+      enemy.stunImmuneTimer = 1.5;
+      return;
+    }
+    enemy.state = 'staggered';
+    enemy.stateTimer = Math.max(enemy.stateTimer, stunSec);
+  }
+
   /** Damage one enemy with the equipped weapon and apply per-enemy on-hit relics. */
   private weaponHitEnemy(
     enemy: EnemyEntity,
@@ -1583,11 +1599,7 @@ export class GameSimulation {
     const s = this.state;
     const p = s.player;
     const w = this.weapon;
-    const stunSec = this.getStunSeconds();
-    if (enemy.archetype !== 'boss' && stunSec > 0) {
-      enemy.state = 'staggered';
-      enemy.stateTimer = Math.max(enemy.stateTimer, stunSec);
-    }
+    this.applyHitStun(enemy, this.getStunSeconds());
     const killed = this.damageEnemy(
       enemy,
       dmg,
@@ -1760,9 +1772,8 @@ export class GameSimulation {
     for (const enemy of [...s.enemies]) {
       if (enemy.spawnShieldTimer > 0 || enemy.leapZ > 24) continue;
       if (Math.hypot(enemy.x - x, enemy.y - y) <= radius + enemy.radius) {
-        if (enemy.archetype !== 'boss' && this.getStunSeconds() > 0) {
-          enemy.state = 'staggered';
-          enemy.stateTimer = Math.max(enemy.stateTimer, 0.35);
+        if (this.getStunSeconds() > 0) {
+          this.applyHitStun(enemy, 0.35);
         }
         this.damageEnemy(enemy, dmg, 0, 0, false, '#38bdf8');
       }
@@ -2042,6 +2053,9 @@ export class GameSimulation {
       enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
       enemy.spawnShieldTimer = Math.max(0, enemy.spawnShieldTimer - dt);
       enemy.dashTagTimer = Math.max(0, enemy.dashTagTimer - dt);
+      if ((enemy.stunImmuneTimer ?? 0) > 0) {
+        enemy.stunImmuneTimer = Math.max(0, (enemy.stunImmuneTimer ?? 0) - dt);
+      }
 
       if (enemy.dormant) {
         // Disguised Mimic: a perfectly still chest until the player walks right up.
@@ -2060,7 +2074,10 @@ export class GameSimulation {
         const damp = Math.exp(-9 * s.modifier.frictionMult * dt);
         enemy.vx *= damp;
         enemy.vy *= damp;
-        if (enemy.leapZ <= 24) this.pushOutOfObstacles(enemy, enemy.radius);
+        if (enemy.leapZ <= 24) {
+          this.pushOutOfObstacles(enemy, enemy.radius);
+          this.pushOutOfSolidProps(enemy, enemy.radius, enemy.id);
+        }
 
         const hitWall =
           enemy.x - enemy.radius < PLAY_MIN_X ||
@@ -2072,9 +2089,8 @@ export class GameSimulation {
           this.clampToArena(enemy);
           enemy.vx *= -0.25;
           enemy.vy *= -0.25;
-          if (enemy.archetype !== 'boss' && this.getStunSeconds() > 0) {
-            enemy.state = 'staggered';
-            enemy.stateTimer = 0.45;
+          if (this.getStunSeconds() > 0) {
+            this.applyHitStun(enemy, 0.45);
           }
           this.spawnParticles(enemy.x, enemy.y, '#fbbf24', 8, 160);
           this.damageEnemy(enemy, 14, 0, 0, false, '#fbbf24');
@@ -3781,8 +3797,7 @@ export class GameSimulation {
         enemy.armor = Math.max(0, enemy.armor - 1);
         if (enemy.armor === 0) {
           if (this.getStunSeconds() > 0) {
-            enemy.state = 'staggered';
-            enemy.stateTimer = 1.2;
+            this.applyHitStun(enemy, 1.2);
           }
           this.spawnParticles(enemy.x, enemy.y, '#fbbf24', 10, 175);
         } else {
@@ -4696,6 +4711,43 @@ export class GameSimulation {
       this.pointInObstacle(enemy.x, enemy.y, enemy.radius - 1)
     ) {
       enemy.y = prevY;
+    }
+    this.pushOutOfSolidProps(enemy, enemy.radius, enemy.id);
+  }
+
+  /** Push a circle out of solid room props (chests, dormant mimics, crates, fountain, pedestals). */
+  private pushOutOfSolidProps(
+    body: { x: number; y: number },
+    radius: number,
+    excludeEnemyId = -1,
+  ): void {
+    const s = this.state;
+    const pushCircle = (cx: number, cy: number, propR: number): void => {
+      const dx = body.x - cx;
+      const dy = body.y - cy;
+      const minD = radius + propR;
+      const d = Math.hypot(dx, dy);
+      if (d >= minD) return;
+      if (d > 0.0001) {
+        body.x = cx + (dx / d) * minD;
+        body.y = cy + (dy / d) * minD;
+      } else {
+        body.y = cy + minD;
+      }
+    };
+
+    for (const br of s.breakables) {
+      pushCircle(br.x, br.y + 4, 15);
+    }
+    for (const enemy of s.enemies) {
+      if (!enemy.dormant || enemy.id === excludeEnemyId) continue;
+      pushCircle(enemy.x, enemy.y + 4, 15);
+    }
+    if (s.fountain) {
+      pushCircle(s.fountain.x, s.fountain.y + 6, 17);
+    }
+    for (const ped of s.pedestals) {
+      pushCircle(ped.x, ped.y + 8, 13);
     }
   }
 
