@@ -495,7 +495,7 @@ void describe('Attack Relics (Blade & Arcane)', () => {
     sim.state.delayedBlasts = [];
     sim.state.rings = [];
     sim.state.player.meleeHitCount = 2;
-    stepFrames(sim, cdFrames, () => idleInput());
+    stepFrames(sim, cdFrames + 4, () => idleInput());
     const m1 = createEnemy(1003, 'chaser', sim.state.player.x - 16, sim.state.player.y - 48, 1, 1, 1, 1);
     const m2 = createEnemy(1004, 'chaser', sim.state.player.x + 16, sim.state.player.y - 48, 1, 1, 1, 1);
     m1.hp = 150;
@@ -2024,17 +2024,17 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
       gameHtml.indexOf('<div class="start-actions">'),
     );
     assert.ok(
-      startGemBlock.indexOf('gem.svg') < startGemBlock.indexOf('id="start-gems"'),
-      'gem.svg must appear to the left of #start-gems',
+      startGemBlock.indexOf('gem.png') < startGemBlock.indexOf('id="start-gems"'),
+      'gem.png must appear to the left of #start-gems',
     );
     const shopOverlayGemBlock = gameHtml.slice(gameHtml.indexOf('gem-pill'), gameHtml.indexOf('id="shop-back-btn"'));
     assert.ok(
-      shopOverlayGemBlock.indexOf('gem.svg') < shopOverlayGemBlock.indexOf('id="shop-gems"'),
-      'gem.svg must appear to the left of #shop-gems in game.html',
+      shopOverlayGemBlock.indexOf('gem.png') < shopOverlayGemBlock.indexOf('id="shop-gems"'),
+      'gem.png must appear to the left of #shop-gems in game.html',
     );
     assert.ok(
-      shopHtml.indexOf('gem.svg') < shopHtml.indexOf('id="shop-gems"'),
-      'gem.svg must appear to the left of #shop-gems in shop.html',
+      shopHtml.indexOf('gem.png') < shopHtml.indexOf('id="shop-gems"'),
+      'gem.png must appear to the left of #shop-gems in shop.html',
     );
 
     const detailsMatch = /<details\b[^>]*id="end-details"[^>]*>/.exec(gameHtml);
@@ -2584,5 +2584,59 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
     sim.state.player.x = 270;
     sim.step(idleInput());
     assert.equal(boss.attackKind, 'spore_burst', 'Elder Myconid should use spore_burst when within melee burst range');
+  });
+
+  void it('enforces unique relic icons, pure pixel HTML (zero SVGs), Mimic/Skip-floor fixes, King Mimic telegraph, and no Meme Vault', () => {
+    const themeSrc = readFileSync(new URL('../client/config/theme.ts', import.meta.url), 'utf8');
+    assert.equal(themeSrc.includes('Meme Vault'), false, 'The Meme Vault must be renamed');
+    assert.equal(themeSrc.includes('meme_vault'), false, 'meme_vault id must be renamed');
+
+    const relicsJson = JSON.parse(
+      readFileSync(new URL('../../public/assets/dungeon/relics_atlas.json', import.meta.url), 'utf8'),
+    ) as { frames: Record<string, unknown> };
+    const relicIds = Object.keys(relicsJson.frames).length === 14 ? (themeSrc.match(/^\s+([a-z_]+):\s+'relic_/gm) ?? []) : [];
+    assert.equal(relicIds.length, 14, 'RELIC_SPRITE_FRAMES must define all 14 relics');
+    const relicFrames = ['whetstone', 'vitality', 'ember_wake', 'arc_conduit', 'decoy_mine', 'rift_cleave', 'vortex_slam', 'mirror_guard', 'reaper_siphon', 'volt_nova', 'shatter_quake', 'phantom_echo', 'golden_cleave', 'concussion'].map((id) => {
+      const m = new RegExp(`${id}:\\s*'([^']+)'`).exec(themeSrc);
+      assert.ok(m, `missing RELIC_SPRITE_FRAMES entry for ${id}`);
+      const frame = m[1]!;
+      assert.ok(relicsJson.frames[frame], `missing ${frame} in relics_atlas.json`);
+      return frame;
+    });
+    assert.equal(new Set(relicFrames).size, 14, 'every relic must have its own unique pixel sprite');
+
+    for (const file of ['game.html', 'splash.html', 'shop.html']) {
+      const html = readFileSync(new URL(`../client/${file}`, import.meta.url), 'utf8');
+      assert.equal(html.includes('.svg'), false, `${file} must not reference .svg files`);
+      assert.equal(html.includes('<svg'), false, `${file} must not contain inline <svg>`);
+    }
+
+    const controllerSrc = readFileSync(new URL('../client/ui/controller.ts', import.meta.url), 'utf8');
+    assert.ok(
+      controllerSrc.includes("this.lastRelicKey = '__reset__';") &&
+        controllerSrc.includes('this.hudRelics.replaceChildren();'),
+      'controller must reset hudRelics DOM cleanly between runs',
+    );
+
+    const sceneSrc = readFileSync(new URL('../client/scenes/DungeonScene.ts', import.meta.url), 'utf8');
+    const juiceSrc = readFileSync(new URL('../client/scenes/juice.ts', import.meta.url), 'utf8');
+    assert.equal(sceneSrc.includes('attachDungeonAtmosphere'), false, 'no shader backlighting');
+    assert.equal(sceneSrc.includes('drawPixelRing'), false, 'no growing circle rings in combat');
+    assert.equal(sceneSrc.includes("shape: 'ring'"), false, 'no ring particles in DungeonScene');
+    assert.equal(juiceSrc.includes('strokeCircle'), false, 'no expanding strokeCircle rings in FxParticles');
+    assert.ok(
+      sceneSrc.includes('this.releaseRoomProps();'),
+      'buildRoomContainer and portal swap must release old room props',
+    );
+    assert.ok(
+      sceneSrc.includes("const world = skin === 'mimic' ? null : this.themedWorld(themeKey);"),
+      'mimics must keep consistent chest colors across biomes',
+    );
+
+    const simSrc = readFileSync(new URL('../shared/game/simulation.ts', import.meta.url), 'utf8');
+    assert.ok(
+      simSrc.includes('enemy.stateTimer = 0.50;'),
+      'King Mimic 2nd chomp_chain dash telegraph must give player time to react',
+    );
   });
 });

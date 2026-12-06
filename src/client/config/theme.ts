@@ -93,9 +93,9 @@ export const DUNGEON_THEMES: readonly DungeonTheme[] = [
     shaderVignette: [0.04, 0.12, 0.38],
   },
   {
-    id: 'meme_vault',
-    name: 'The Meme Vault',
-    subtitle: 'Veridian chambers of viral relics',
+    id: 'verdant_vault',
+    name: 'The Verdant Vault',
+    subtitle: 'Moss-grown chambers of ancient relics',
     floorBg: '#0f1a18',
     floorTileAlt: '#162421',
     floorGrid: '#223833',
@@ -186,20 +186,20 @@ export function hexNum(cssHex: string): number {
 }
 
 export const RELIC_SPRITE_FRAMES: Record<RelicId, string> = {
-  ember_wake: 'tile_115',
-  arc_conduit: 'tile_130',
-  whetstone: 'tile_103',
-  vitality: 'heart_0',
-  decoy_mine: 'barrel_tnt',
-  rift_cleave: 'tile_107',
-  vortex_slam: 'tile_129',
-  mirror_guard: 'tile_102',
-  reaper_siphon: 'tile_114',
-  volt_nova: 'tile_116',
-  shatter_quake: 'tile_117',
-  phantom_echo: 'tile_105',
-  golden_cleave: 'tile_118',
-  concussion: 'tile_119',
+  whetstone: 'relic_whetstone',
+  vitality: 'relic_vitality',
+  ember_wake: 'relic_ember_wake',
+  arc_conduit: 'relic_arc_conduit',
+  decoy_mine: 'relic_decoy_mine',
+  rift_cleave: 'relic_rift_cleave',
+  vortex_slam: 'relic_vortex_slam',
+  mirror_guard: 'relic_mirror_guard',
+  reaper_siphon: 'relic_reaper_siphon',
+  volt_nova: 'relic_volt_nova',
+  shatter_quake: 'relic_shatter_quake',
+  phantom_echo: 'relic_phantom_echo',
+  golden_cleave: 'relic_golden_cleave',
+  concussion: 'relic_concussion',
 };
 
 export const ENTITY_LABELS = {

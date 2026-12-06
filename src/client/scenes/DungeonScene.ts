@@ -110,10 +110,6 @@ const CHARGER_SKINS: readonly MonsterSkin[] = ['brute', 'golem'];
 
 import type { AccessoryId, CosmeticId, DoorDirection, EnemyArchetype } from '../../shared/types.ts';
 import { hexNum, RELIC_SPRITE_FRAMES, type DungeonTheme } from '../config/theme.ts';
-import {
-  attachDungeonAtmosphere,
-  type DungeonAtmosphereController,
-} from '../shaders/DungeonAtmosphereFilter.ts';
 import type { InputController } from '../game/input.ts';
 
 const PIXEL_SCALE = 3;
@@ -142,49 +138,29 @@ function drawPixelShadow(
   }
 }
 
-function drawPixelRing(
+function drawPixelBrackets(
   g: Phaser.GameObjects.Graphics,
   cx: number,
   cy: number,
-  radius: number,
+  halfExtent: number,
+  armLen: number,
   color: number,
   alpha: number,
   px = PIXEL_SCALE,
-  dotted = false,
 ): void {
-  const rSteps = Math.max(2, Math.round(radius / px));
   const sx = snapPx(cx);
   const sy = snapPx(cy);
+  const r = Math.max(px * 2, snapPx(halfExtent));
+  const arm = Math.max(px * 2, snapPx(armLen));
   g.fillStyle(color, alpha);
-  let x = rSteps;
-  let y = 0;
-  let err = 1 - x;
-  let stepIdx = 0;
-  const plot = (ox: number, oy: number): void => {
-    g.fillRect(sx + ox * px - Math.floor(px / 2), sy + oy * px - Math.floor(px / 2), px, px);
-  };
-  while (x >= y) {
-    if (!dotted || stepIdx % 2 === 0) {
-      plot(x, y);
-      plot(-x, y);
-      plot(x, -y);
-      plot(-x, -y);
-      if (x !== y) {
-        plot(y, x);
-        plot(-y, x);
-        plot(y, -x);
-        plot(-y, -x);
-      }
-    }
-    stepIdx += 1;
-    y += 1;
-    if (err < 0) {
-      err += 2 * y + 1;
-    } else {
-      x -= 1;
-      err += 2 * (y - x) + 1;
-    }
-  }
+  g.fillRect(sx - r, sy - r, arm, px);
+  g.fillRect(sx - r, sy - r, px, arm);
+  g.fillRect(sx + r - arm, sy - r, arm, px);
+  g.fillRect(sx + r - px, sy - r, px, arm);
+  g.fillRect(sx - r, sy + r - px, arm, px);
+  g.fillRect(sx - r, sy + r - arm, px, arm);
+  g.fillRect(sx + r - arm, sy + r - px, arm, px);
+  g.fillRect(sx + r - px, sy + r - arm, px, arm);
 }
 
 function getHeroAsset(costume: CosmeticId): { texture: 'dungeon' | 'cosmetics'; prefix: string } {
@@ -200,23 +176,7 @@ function getAccessoryId(cosmetic: CosmeticId): AccessoryId | null {
   return def.slot === 'accessory' ? def.id : null;
 }
 
-function heroFrameBobPx(frameName: string): number {
-  if (
-    frameName.endsWith('_idle_1') ||
-    frameName.endsWith('_run_1') ||
-    frameName.endsWith('_dash_0') ||
-    frameName.endsWith('_charge_0')
-  ) {
-    return 1;
-  }
-  if (
-    frameName.endsWith('_run_0') ||
-    frameName.endsWith('_run_2') ||
-    frameName.endsWith('_dash_1') ||
-    frameName.endsWith('_charge_1')
-  ) {
-    return -1;
-  }
+function heroFrameBobPx(_frameName: string): number {
   return 0;
 }
 
@@ -265,7 +225,6 @@ export class DungeonScene extends Phaser.Scene {
       closedR: string;
     }
   >();
-  private wallTorches: Phaser.GameObjects.Sprite[] = [];
 
   private torchGlowGraphics: Phaser.GameObjects.Graphics | null = null;
   private decalGraphics: Phaser.GameObjects.Graphics | null = null;
@@ -304,9 +263,6 @@ export class DungeonScene extends Phaser.Scene {
   private readonly pedestalSprites = new Map<number, ManagedPedestal>();
   private readonly portalSprites = new Map<string, ManagedPortal>();
 
-  private atmosphere: DungeonAtmosphereController | null = null;
-  private shaderFlash = 0;
-  private shaderFlashColor: [number, number, number] = [1, 0.85, 0.5];
   private ambientMotes: Array<{
     x: number;
     y: number;
@@ -363,6 +319,11 @@ export class DungeonScene extends Phaser.Scene {
     this.load.atlas('fx', './assets/dungeon/fx_atlas.png', './assets/dungeon/fx_atlas.json');
     this.load.atlas('doors', './assets/dungeon/doors_atlas.png', './assets/dungeon/doors_atlas.json');
     this.load.atlas(
+      'relics',
+      './assets/dungeon/relics_atlas.png',
+      './assets/dungeon/relics_atlas.json',
+    );
+    this.load.atlas(
       'cosmetics',
       './assets/dungeon/cosmetics_atlas.png',
       './assets/dungeon/cosmetics_atlas.json',
@@ -385,8 +346,6 @@ export class DungeonScene extends Phaser.Scene {
     this.telegraphGraphics = this.add.graphics().setDepth(6);
     this.fxGraphics = this.add.graphics().setDepth(16);
     this.transitionGraphics = this.add.graphics().setDepth(30);
-
-    this.atmosphere = attachDungeonAtmosphere(this);
 
     const moteRng = createDailyStream(this.bridge.sim.state.utcDate, 'ambient-motes');
     this.ambientMotes = Array.from({ length: 10 }, () => ({
@@ -557,7 +516,6 @@ export class DungeonScene extends Phaser.Scene {
     }
     this.lastShakeLevel = sim.state.shakeIntensity;
     this.readyFlashTimer = Math.max(0, this.readyFlashTimer - dt);
-    this.shaderFlash = Math.max(0, this.shaderFlash - dt * 3.8);
 
     this.bridge.onAudioSync(sim.state);
     this.renderFrame(sim.state, dt);
@@ -600,23 +558,23 @@ export class DungeonScene extends Phaser.Scene {
       }
     }
 
-    define('hero_idle', ['hero_idle_0', 'hero_idle_1', 'hero_idle_2', 'hero_idle_3'], 5);
-    define('hero_run', ['hero_run_0', 'hero_run_1', 'hero_run_2', 'hero_run_3'], 10);
+    define('hero_idle', ['hero_idle_0', 'hero_idle_2'], 3);
+    define('hero_run', ['hero_run_0', 'hero_run_2'], 6);
     define('hero_dash', ['hero_dash_0', 'hero_dash_1'], 12);
     define('hero_charge', ['hero_charge_0', 'hero_charge_1'], 8);
 
     for (const id of COSMETIC_IDS) {
       const def = COSMETICS[id];
       if (def.slot === 'costume') {
-        define(`${id}_idle`, [`${id}_idle_0`, `${id}_idle_1`, `${id}_idle_2`, `${id}_idle_3`], 5, -1, 'cosmetics');
-        define(`${id}_run`, [`${id}_run_0`, `${id}_run_1`, `${id}_run_2`, `${id}_run_3`], 10, -1, 'cosmetics');
+        define(`${id}_idle`, [`${id}_idle_0`, `${id}_idle_2`], 3, -1, 'cosmetics');
+        define(`${id}_run`, [`${id}_run_0`, `${id}_run_2`], 6, -1, 'cosmetics');
         define(`${id}_dash`, [`${id}_dash_0`, `${id}_dash_1`], 12, -1, 'cosmetics');
         define(`${id}_charge`, [`${id}_charge_0`, `${id}_charge_1`], 8, -1, 'cosmetics');
       } else {
         define(
           `hat_${id}`,
-          [`hat_${id}_0`, `hat_${id}_1`, `hat_${id}_2`, `hat_${id}_3`],
-          6,
+          [`hat_${id}_0`, `hat_${id}_2`],
+          4,
           -1,
           'cosmetics',
         );
@@ -713,6 +671,7 @@ export class DungeonScene extends Phaser.Scene {
     state: GameState,
     openEntryDir: DoorDirection | null,
   ): Phaser.GameObjects.Container {
+    this.releaseRoomProps();
     const container = this.add.container(0, 0).setDepth(0);
     const theme = this.bridge.theme;
     const biome = getFloorBiome(state.floor, state.utcDate);
@@ -727,7 +686,6 @@ export class DungeonScene extends Phaser.Scene {
     const cols = Math.round(ARENA_W / tileSize);
     const rows = Math.round(ARENA_H / tileSize);
 
-    this.wallTorches = [];
     this.doorSprites.clear();
     const floorFrames = ['tile_048', 'tile_049', 'tile_050', 'tile_051', 'tile_052', 'tile_053'];
 
@@ -897,7 +855,6 @@ export class DungeonScene extends Phaser.Scene {
       const torch = this.add.sprite(tx, half, 'dungeon', 'torch_0').setScale(PIXEL_SCALE);
       torch.play('torch_burn');
       container.add(torch);
-      this.wallTorches.push(torch);
     }
 
     return container;
@@ -1320,6 +1277,7 @@ export class DungeonScene extends Phaser.Scene {
       if (progress >= 0.48 && this.pendingPortalSwap) {
         this.prevRoomContainer?.destroy();
         this.prevRoomContainer = null;
+        this.releaseRoomProps();
         this.roomContainer?.destroy();
         this.roomContainer = this.buildRoomContainer(state, null);
         this.prevEnemies.clear();
@@ -1442,7 +1400,6 @@ export class DungeonScene extends Phaser.Scene {
     this.fxParticles.update(this.frameDt);
 
     this.processCombatEvents(state);
-    this.drawTorchGlows(glowG, state);
     this.drawAmbientMotes(glowG, state, dt);
     this.syncExitDoor(state);
     this.syncHazards(teleG, shadowG, state);
@@ -1454,7 +1411,7 @@ export class DungeonScene extends Phaser.Scene {
     this.syncGems(shadowG, state);
     this.syncHearts(shadowG, state);
     this.syncFirePatches(state);
-    this.syncSporeClouds(teleG, state);
+    this.syncSporeClouds(state);
     this.syncDelayedBlasts(teleG, state);
     this.syncLobs(shadowG, teleG, state);
     this.drawTelegraphs(teleG, state);
@@ -1469,7 +1426,6 @@ export class DungeonScene extends Phaser.Scene {
     this.drawFloatingTexts(state);
     this.drawOnboardingHint(fxG, state);
     this.drawTouchJoystick(fxG);
-    this.updateAtmosphere(state);
   }
 
   private processCombatEvents(state: GameState): void {
@@ -1478,20 +1434,11 @@ export class DungeonScene extends Phaser.Scene {
       if (!currentIds.has(id)) {
         this.stampSplatter(prev.x, prev.y, prev.archetype);
         this.spawnBoom(prev.x, prev.y, prev.archetype === 'boss' ? 4.0 : PIXEL_SCALE);
-        if (prev.archetype === 'boss' && !this.prefersReducedMotion()) {
-          this.shaderFlashColor = [1, 0.88, 0.55];
-          this.shaderFlash = 0.34;
-        }
       }
     }
     this.prevEnemies.clear();
     for (const e of state.enemies) {
       this.prevEnemies.set(e.id, { x: e.x, y: e.y, archetype: e.archetype });
-    }
-
-    if (state.player.hurtFlashTimer > 0.45 && !this.prefersReducedMotion()) {
-      this.shaderFlashColor = [0.95, 0.2, 0.22];
-      this.shaderFlash = Math.max(this.shaderFlash, 0.22);
     }
 
     if (state.player.swingCount > this.prevSwingCount && !this.prefersReducedMotion()) {
@@ -1551,22 +1498,6 @@ export class DungeonScene extends Phaser.Scene {
     this.boomCursor = (this.boomCursor + 1) % this.boomPool.length;
     if (!sprite) return;
     sprite.setPosition(x, y).setScale(scale).setVisible(true).play('boom_pop');
-  }
-
-  private drawTorchGlows(g: Phaser.GameObjects.Graphics, state: GameState): void {
-    if (this.atmosphere) return;
-    const color = this.bridge.theme.torchGlowColor;
-    for (let i = 0; i < this.wallTorches.length; i += 1) {
-      const torch = this.wallTorches[i];
-      if (!torch) continue;
-      const flicker = 0.07 + Math.sin(state.elapsedTime * 11 + i * 1.9) * 0.02;
-      const tx = snapPx(torch.x);
-      const ty = snapPx(torch.y + 18);
-      g.fillStyle(color, flicker);
-      g.fillRect(tx - 48, ty - 36, 96, 72);
-      g.fillStyle(0xf7df86, flicker * 0.45);
-      g.fillRect(tx - 24, ty - 18, 48, 36);
-    }
   }
 
   private syncExitDoor(state: GameState): void {
@@ -1796,7 +1727,7 @@ export class DungeonScene extends Phaser.Scene {
             .setScale(PIXEL_SCALE)
             .setDepth(8);
           const item = this.add
-            .image(ped.x, ped.y - 15, 'dungeon', itemFrame)
+            .image(ped.x, ped.y - 15, 'relics', itemFrame)
             .setScale(PIXEL_SCALE)
             .setDepth(10);
           entry = { plinth, item };
@@ -1997,7 +1928,7 @@ export class DungeonScene extends Phaser.Scene {
     }
   }
 
-  private syncSporeClouds(teleG: Phaser.GameObjects.Graphics, state: GameState): void {
+  private syncSporeClouds(state: GameState): void {
     const activeIds = new Set<number>();
 
     if (!this.pendingPortalSwap) {
@@ -2005,8 +1936,6 @@ export class DungeonScene extends Phaser.Scene {
         activeIds.add(cloud.id);
         const life = Math.max(0, Math.min(1, cloud.ttl / Math.max(0.01, cloud.maxTtl)));
         const fade = life < 0.28 ? life / 0.28 : 1;
-
-        drawPixelRing(teleG, cloud.x, cloud.y, cloud.radius, 0x4eab5b, 0.52 * fade, PIXEL_SCALE, true);
 
         let puffs = this.sporeCloudSprites.get(cloud.id);
         if (!puffs) {
@@ -2074,25 +2003,14 @@ export class DungeonScene extends Phaser.Scene {
         continue;
       }
       this.drawBlastDecor(teleG, blast, progress, state.elapsedTime);
-      drawPixelRing(
+      drawPixelBrackets(
         teleG,
         blast.x,
         blast.y,
-        blast.radius,
+        Math.round(blast.radius * 0.72),
+        12,
         stroke,
-        blast.friendly ? 0.34 : 0.42,
-        PIXEL_SCALE,
-        true,
-      );
-      drawPixelRing(
-        teleG,
-        blast.x,
-        blast.y,
-        Math.max(8, blast.radius * progress),
-        stroke,
-        0.78,
-        PIXEL_SCALE,
-        true,
+        blast.friendly ? 0.52 : 0.72,
       );
       teleG.fillStyle(stroke, 0.85);
       teleG.fillRect(snapPx(blast.x) - 1, snapPx(blast.y) - 4, 3, 9);
@@ -2171,7 +2089,7 @@ export class DungeonScene extends Phaser.Scene {
         g.fillStyle(0xd8b4fe, 0.5 + 0.5 * progress);
         g.fillRect(snapPx(cx + Math.cos(a) * r) - 3, snapPx(cy + Math.sin(a) * r) - 3, 6, 6);
       }
-      drawPixelRing(g, cx, cy, blast.radius, 0xa770d6, 0.35 + 0.5 * progress, PIXEL_SCALE);
+      drawPixelBrackets(g, cx, cy, Math.round(blast.radius * 0.72), 12, 0xa770d6, 0.45 + 0.45 * progress);
     } else if (blast.kind === 'arrow_rain' || blast.kind === 'icicle') {
       if (progress < 0.55) return;
       const fall = (progress - 0.55) / 0.45;
@@ -2225,8 +2143,13 @@ export class DungeonScene extends Phaser.Scene {
       }
       const color =
         lob.kind === 'spore_pod' ? 0x4eab5b : lob.kind === 'snowball' ? 0x9edbf7 : lob.kind === 'rock' ? 0xd49562 : 0xe04f44;
-      // Landing marker grows as the throw comes down, plus a ground shadow under it.
-      drawPixelRing(teleG, lob.tx, lob.ty, Math.max(8, lob.radius * (0.35 + 0.65 * u)), color, 0.35 + 0.5 * u, PIXEL_SCALE, true);
+      const ltx = snapPx(lob.tx);
+      const lty = snapPx(lob.ty);
+      teleG.fillStyle(color, 0.85);
+      teleG.fillRect(ltx - 6, lty - 6, 3, 3);
+      teleG.fillRect(ltx + 3, lty - 6, 3, 3);
+      teleG.fillRect(ltx - 6, lty + 3, 3, 3);
+      teleG.fillRect(ltx + 3, lty + 3, 3, 3);
       drawPixelShadow(shadowG, gx, gy + 8, 9 + 4 * (1 - lift / Math.max(1, lob.peak)), 3, 0.3);
       const vx = lob.tx - lob.sx;
       const vy = lob.ty - lob.sy - lob.peak * 4 * (1 - 2 * u);
@@ -2245,7 +2168,6 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private drawTelegraphs(teleG: Phaser.GameObjects.Graphics, state: GameState): void {
-    const themeKey = getFloorBiome(state.floor, state.utcDate).monsters;
     for (const enemy of state.enemies) {
       if (enemy.dormant) continue;
       if (enemy.state === 'telegraph' && (enemy.attackKind === 'snipe' || enemy.attackKind === 'phase_strike')) {
@@ -2264,39 +2186,19 @@ export class DungeonScene extends Phaser.Scene {
           teleG.fillRect(snapPx(x) - 1, snapPx(y) - 1, 3, 3);
         }
       }
-      const usingMonsters = !this.useThemedMobSprite(enemy, themeKey);
-      const isMimicWake = usingMonsters && this.getEnemySkin(enemy) === 'mimic' && enemy.state === 'spawning';
-      if (enemy.state === 'spawning' && !isMimicWake) {
-        const t = 1 - enemy.stateTimer / 0.65;
-        drawPixelRing(
-          teleG,
-          enemy.x,
-          enemy.y,
-          enemy.radius + (1 - Math.max(0, t)) * 22,
-          0xe04f44,
-          0.85,
-          PIXEL_SCALE,
-          true,
-        );
-      } else if (
+      if (
         (enemy.archetype === 'myconid' ||
           (enemy.archetype === 'boss' && enemy.bossBase === 'myconid')) &&
         enemy.state === 'telegraph' &&
         enemy.attackKind === 'spore_burst'
       ) {
-        const dur = Math.max(0.01, enemy.telegraphDuration);
-        const t = Math.max(0, Math.min(1, 1 - enemy.stateTimer / dur));
-        const r = enemy.archetype === 'boss' ? 102 : 72;
-        drawPixelRing(
-          teleG,
-          enemy.x,
-          enemy.y,
-          Math.max(12, r * t),
-          0x4eab5b,
-          0.42 + 0.38 * t,
-          PIXEL_SCALE,
-          true,
-        );
+        const pulse = Math.sin(state.elapsedTime * 16 + enemy.id) > 0 ? 0.9 : 0.45;
+        const spread = enemy.archetype === 'boss' ? 32 : 22;
+        teleG.fillStyle(0x4eab5b, pulse);
+        teleG.fillRect(snapPx(enemy.x - spread) - 1, snapPx(enemy.y) - 1, 3, 3);
+        teleG.fillRect(snapPx(enemy.x + spread) - 1, snapPx(enemy.y) - 1, 3, 3);
+        teleG.fillRect(snapPx(enemy.x) - 1, snapPx(enemy.y - spread) - 1, 3, 3);
+        teleG.fillRect(snapPx(enemy.x) - 1, snapPx(enemy.y + spread) - 1, 3, 3);
       }
     }
   }
@@ -2415,18 +2317,6 @@ export class DungeonScene extends Phaser.Scene {
       const colors = ENEMY_COLORS[enemy.archetype];
       const airborne = Math.min(0, pose.oy);
 
-      if (pose.charge > 0) {
-        const ringR = enemy.radius * (1.8 - 0.65 * pose.charge);
-        drawPixelRing(
-          shadowG,
-          enemy.x,
-          enemy.y + enemy.radius * 0.45,
-          ringR,
-          colors.hot,
-          0.35 + 0.45 * pose.charge,
-        );
-      }
-
       if (!isBossLeapAir && (!isMimicWake || inState >= 0.25)) {
         drawPixelShadow(
           shadowG,
@@ -2449,16 +2339,14 @@ export class DungeonScene extends Phaser.Scene {
           Math.max(6, enemy.radius * 0.36 * popMult * shadowMult * (1 + airborne / 110)),
           shadowAlpha,
         );
-        drawPixelRing(
-          fxG,
-          enemy.targetX,
-          enemy.targetY,
-          32 + 46 * (1 - heightRatio),
-          0xe04f44,
-          0.32 + 0.45 * (1 - heightRatio),
-          PIXEL_SCALE,
-          true,
-        );
+        drawPixelBrackets(fxG, enemy.targetX, enemy.targetY, 18, 9, 0xe04f44, 0.8);
+        const tx = snapPx(enemy.targetX);
+        const ty = snapPx(enemy.targetY);
+        fxG.fillStyle(0xe04f44, 0.85);
+        fxG.fillRect(tx - 6, ty - 6, 3, 3);
+        fxG.fillRect(tx + 3, ty - 6, 3, 3);
+        fxG.fillRect(tx - 6, ty + 3, 3, 3);
+        fxG.fillRect(tx + 3, ty + 3, 3, 3);
       }
 
       let scaleX = scale;
@@ -2555,8 +2443,7 @@ export class DungeonScene extends Phaser.Scene {
     if (enemy.state !== fx.lastState) {
       const wasLeap = fx.lastState === 'attack' && fx.lastAttackKind === 'boss_leap';
       if (wasLeap) {
-        // Landing shockwave.
-        this.fxParticles.add({ x: enemy.x, y: enemy.y + enemy.radius * 0.6, color: colors.hot, shape: 'ring', size: 16, ttl: 0.45 });
+        // Landing impact sparks.
         this.fxParticles.burst(enemy.x, enemy.y + enemy.radius * 0.6, [colors.main, colors.hot, 0xffffff], 18, 300, { shape: 'spark', ttl: 0.4 });
       }
       fx.lastState = enemy.state;
@@ -2583,9 +2470,8 @@ export class DungeonScene extends Phaser.Scene {
     if (this.prefersReducedMotion()) return;
     const colors = ENEMY_COLORS[enemy.archetype];
     const angle = Math.atan2(dirY, dirX);
-    // Weapon-coloured sparks spraying away from the hit, plus a burst ring.
+    // Weapon-coloured sparks spraying away from the hit.
     this.fxParticles.burst(enemy.x, enemy.y, pal.sparks, 10, 340, { shape: 'spark', angle, spread: 1.8, ttl: 0.3, size: 3 });
-    this.fxParticles.add({ x: enemy.x, y: enemy.y, color: pal.main, shape: 'ring', size: enemy.radius * 0.6, ttl: 0.22 });
     // Bits of the monster's own colour.
     this.fxParticles.burst(enemy.x, enemy.y, [colors.main, colors.hot], 6, 180, { size: 4, ttl: 0.45, gravity: 420, angle, spread: 2.4 });
   }
@@ -2598,9 +2484,7 @@ export class DungeonScene extends Phaser.Scene {
     const behindAngle = enemy.aimAngle + Math.PI;
     if (kind === 'lunge' || kind === 'charge' || kind === 'ricochet_charge' || kind === 'phase_strike') {
       this.fxParticles.burst(enemy.x - aimX * enemy.radius, enemy.y - aimY * enemy.radius + enemy.radius * 0.5, [colors.main, 0xe7d8c5], 8, 200, { angle: behindAngle, spread: 1.4, ttl: 0.4, size: 4 });
-      this.fxParticles.add({ x: enemy.x, y: enemy.y, color: colors.hot, shape: 'ring', size: enemy.radius * 0.7, ttl: 0.25 });
     } else if (kind === 'boss_radial') {
-      this.fxParticles.add({ x: enemy.x, y: enemy.y, color: colors.main, shape: 'ring', size: 22, ttl: 0.5 });
       this.fxParticles.burst(enemy.x, enemy.y, [colors.main, colors.hot, 0xffffff], 20, 360, { shape: 'spark', ttl: 0.45 });
     } else if (kind === 'boss_leap' || kind === 'drop_bomb') {
       this.fxParticles.burst(enemy.x, enemy.y + enemy.radius * 0.7, [0xe7d8c5, colors.main], 10, 160, { ttl: 0.4, size: 4 });
@@ -2609,7 +2493,6 @@ export class DungeonScene extends Phaser.Scene {
       const mx = enemy.x + aimX * enemy.radius;
       const my = enemy.y + aimY * enemy.radius;
       this.fxParticles.burst(mx, my, [colors.hot, colors.main, 0xffffff], 10, 300, { shape: 'spark', angle: enemy.aimAngle, spread: 0.9, ttl: 0.25 });
-      this.fxParticles.add({ x: mx, y: my, color: colors.hot, shape: 'ring', size: 8, ttl: 0.2 });
     }
   }
 
@@ -2685,16 +2568,10 @@ export class DungeonScene extends Phaser.Scene {
           ttl: 0.28,
         });
       }
-      if (w.id === 'hammer') {
-        const ix = p.x + Math.cos(angle) * w.range * 0.7;
-        const iy = p.y + Math.sin(angle) * w.range * 0.7;
-        this.fxParticles.add({ x: ix, y: iy, color: pal.main, shape: 'ring', size: 18, ttl: 0.35 });
-      }
     } else {
       const mx = p.x + Math.cos(angle) * 24;
       const my = p.y + Math.sin(angle) * 24;
       this.fxParticles.burst(mx, my, pal.sparks, 10, 300, { shape: 'spark', angle, spread: 1.0, ttl: 0.22 });
-      this.fxParticles.add({ x: mx, y: my, color: pal.main, shape: 'ring', size: 7, ttl: 0.18 });
     }
   }
 
@@ -2834,7 +2711,12 @@ export class DungeonScene extends Phaser.Scene {
       return { texture: themeKey, frame: `${THEME_ROLE_FOR[enemy.archetype]}_idle_0` };
     }
     const skin = this.getEnemySkin(enemy);
-    if (skin === 'mimic' && enemy.state === 'spawning') return { texture: 'monsters', frame: 'mimic_wake_0' };
+    if (skin === 'mimic') {
+      return {
+        texture: 'monsters',
+        frame: enemy.state === 'spawning' ? 'mimic_wake_0' : 'mimic_idle_0',
+      };
+    }
     const world = this.themedWorld(themeKey);
     if (world) return { texture: 'monsters_themed', frame: `${world}_${skin}_idle_0` };
     return { texture: 'monsters', frame: `${skin}_idle_0` };
@@ -2860,7 +2742,7 @@ export class DungeonScene extends Phaser.Scene {
     if (skin === 'mimic' && enemy.state === 'spawning') {
       return 'monster_mimic_wake';
     }
-    const world = this.themedWorld(themeKey);
+    const world = skin === 'mimic' ? null : this.themedWorld(themeKey);
     const base = world ? `tmon_${world}_${skin}` : `monster_${skin}`;
     if (enemy.attackKind === 'boss_leap') {
       if (enemy.state === 'telegraph') return `${base}_run`;
@@ -3061,11 +2943,10 @@ export class DungeonScene extends Phaser.Scene {
 
     if (p.mirrorBubbleTimer > 0) {
       const fade = Math.max(0, Math.min(1, p.mirrorBubbleTimer / 0.28));
-      const bubbleR = snapPx(p.radius + 14 + (1 - fade) * 14);
+      const bubbleR = snapPx(p.radius + 14);
       const bx = snapPx(px);
       const by = snapPx(py);
-      drawPixelRing(fxG, bx, by, bubbleR, 0x38bdf8, 0.78 * fade, PIXEL_SCALE);
-      drawPixelRing(fxG, bx, by, Math.max(12, bubbleR - 3), 0xe0f2fe, 0.36 * fade, PIXEL_SCALE, true);
+      drawPixelBrackets(fxG, bx, by, bubbleR, 12, 0x38bdf8, 0.85 * fade);
       const gOff = snapPx(bubbleR * 0.58);
       fxG.fillStyle(0xffffff, 0.9 * fade);
       fxG.fillRect(bx - gOff, by - gOff, 6, 3);
@@ -3081,20 +2962,16 @@ export class DungeonScene extends Phaser.Scene {
 
     let drawPx = p.x;
     let drawPy = p.y;
-    let scaleX = PIXEL_SCALE;
-    let scaleY = PIXEL_SCALE;
+    const scaleX = PIXEL_SCALE;
+    const scaleY = PIXEL_SCALE;
     if (!this.prefersReducedMotion()) {
       if (p.attackAnimTimer > 0) {
         const punch = Math.sin(Math.min(1, swingT * 1.35) * Math.PI);
         drawPx += Math.cos(p.attackAngle) * 5 * punch;
         drawPy += Math.sin(p.attackAngle) * 5 * punch;
-        scaleX = PIXEL_SCALE + 0.25 * punch;
-        scaleY = PIXEL_SCALE - 0.2 * punch;
       } else if (p.attackEndlagTimer > 0) {
         drawPx += Math.cos(p.attackAngle) * 1.5;
         drawPy += Math.sin(p.attackAngle) * 1.5;
-        scaleX = PIXEL_SCALE + 0.08;
-        scaleY = PIXEL_SCALE - 0.08;
       }
     }
 
@@ -3419,19 +3296,6 @@ export class DungeonScene extends Phaser.Scene {
       }
     }
 
-    for (const ring of state.rings) {
-      const alpha = Math.max(0, ring.ttl / ring.maxTtl);
-      drawPixelRing(
-        g,
-        ring.x,
-        ring.y,
-        ring.radius,
-        hexNum(ring.color),
-        alpha,
-        ring.harmfulToPlayer ? PIXEL_SCALE * 2 : PIXEL_SCALE,
-      );
-    }
-
     for (const bolt of state.lightnings) {
       if (bolt.points.length < 2) continue;
       const alpha = Math.max(0, bolt.ttl / bolt.maxTtl);
@@ -3484,15 +3348,15 @@ export class DungeonScene extends Phaser.Scene {
     const knob = this.screenToArena(joy.knobX, joy.knobY);
     const invZoom = 1 / Math.max(0.1, this.cameras.main.zoom);
 
-    drawPixelRing(
+    drawPixelBrackets(
       g,
       origin.x,
       origin.y,
       joy.maxRadius * invZoom,
+      14 * invZoom,
       0xf2efe4,
-      0.35,
+      0.45,
       Math.max(2, Math.round(PIXEL_SCALE * invZoom)),
-      true,
     );
 
     const kSize = Math.max(12, Math.round(28 * invZoom));
@@ -3547,143 +3411,6 @@ export class DungeonScene extends Phaser.Scene {
       const alpha = 0.08 + 0.08 * (0.5 + 0.5 * Math.sin(state.elapsedTime * 2.6 + m.phase));
       g.fillStyle(moteColor, alpha);
       g.fillRect(snapPx(m.x), snapPx(m.y), PIXEL_SCALE, PIXEL_SCALE);
-    }
-  }
-
-  private updateAtmosphere(state: GameState): void {
-    const atmo = this.atmosphere;
-    if (!atmo) return;
-
-    const biome = getFloorBiome(state.floor, state.utcDate);
-    const boss = state.enemies.find((e) => e.archetype === 'boss');
-
-    // Calm Hearth & Slate atmosphere: neutral grade, subtle ink vignette, true-to-palette worlds.
-    atmo.grade = [1.02, 1.02, 1.0, 0.0];
-    atmo.vignetteColor = [0.078, 0.075, 0.102];
-    atmo.vignetteStrength = boss
-      ? 0.22
-      : biome.id === 'candy' || biome.id === 'sky'
-        ? 0.1
-        : 0.16;
-
-    if (biome.id === 'dungeon') {
-      atmo.ambientColor = [0.97, 0.96, 0.98];
-    } else if (biome.id === 'candy' || biome.id === 'sky') {
-      atmo.ambientColor = [1.0, 0.99, 1.0];
-    } else if (biome.id === 'neon') {
-      atmo.ambientColor = [0.93, 0.94, 0.99];
-    } else if (biome.id === 'space') {
-      atmo.ambientColor = [0.95, 0.95, 0.99];
-    } else if (biome.id === 'reef') {
-      atmo.ambientColor = [0.96, 0.99, 1.0];
-    } else if (biome.id === 'haunted') {
-      atmo.ambientColor = [0.94, 0.93, 0.98];
-    } else if (biome.id === 'snow') {
-      atmo.ambientColor = [0.95, 0.97, 1.0];
-    } else if (biome.id === 'town') {
-      atmo.ambientColor = [0.99, 0.97, 0.95];
-    } else if (biome.id === 'battle') {
-      atmo.ambientColor = [0.99, 0.96, 0.95];
-    } else {
-      atmo.ambientColor = [0.95, 0.98, 0.96];
-    }
-
-    atmo.flashColor = [...this.shaderFlashColor];
-    atmo.flashStrength = this.prefersReducedMotion() ? 0 : this.shaderFlash;
-
-    // Lights 0..3: indoor wall torches (suppressed during door slide so lights don't swim)
-    const sliding = state.roomTransitionTimer > 0 && state.roomTransitionKind === 'door';
-    for (let i = 0; i < 4; i += 1) {
-      const torch = biome.torches && !sliding ? this.wallTorches[i] : undefined;
-      if (!torch) {
-        atmo.setLight(i, null);
-      } else {
-        const flicker = Math.sin(state.elapsedTime * 10 + i * 2.1) * 0.012;
-        atmo.setLight(
-          i,
-          {
-            x: torch.x / ARENA_W,
-            y: (torch.y + 20) / ARENA_H,
-            radius: 0.34 + flicker,
-            r: 1.0,
-            g: 0.68,
-            b: 0.32,
-          },
-          0.38,
-        );
-      }
-    }
-
-    // Light 4: Soft hero lantern
-    if (state.phase === 'start' || sliding) {
-      atmo.setLight(4, null);
-    } else {
-      const px = this.heroTransitionPos ? this.heroTransitionPos.x : state.player.x;
-      const py = this.heroTransitionPos ? this.heroTransitionPos.y : state.player.y;
-      const wid = state.player.weaponId;
-      const lightRgb: [number, number, number] =
-        wid === 'arcane_lance'
-          ? [0.62, 0.86, 0.97]
-          : wid === 'scatter_staff'
-            ? [0.68, 0.48, 0.84]
-            : [0.92, 0.84, 0.72];
-      atmo.setLight(
-        4,
-        {
-          x: px / ARENA_W,
-          y: py / ARENA_H,
-          radius: 0.24,
-          r: lightRgb[0],
-          g: lightRgb[1],
-          b: lightRgb[2],
-        },
-        0.26,
-      );
-    }
-
-    // Light 5: Restrained boss hearth aura, portal beacon, or healing fountain shimmer
-    const portal = state.portals[0];
-    if (boss && !sliding) {
-      atmo.setLight(
-        5,
-        {
-          x: boss.x / ARENA_W,
-          y: (boss.y - boss.leapZ * 0.4) / ARENA_H,
-          radius: 0.26 + Math.sin(state.elapsedTime * 5) * 0.015,
-          r: 0.88,
-          g: 0.34,
-          b: 0.26,
-        },
-        0.34,
-      );
-    } else if (portal && !sliding) {
-      atmo.setLight(
-        5,
-        {
-          x: portal.x / ARENA_W,
-          y: portal.y / ARENA_H,
-          radius: 0.22 + Math.sin(state.elapsedTime * 4) * 0.012,
-          r: 0.9,
-          g: 0.7,
-          b: 0.24,
-        },
-        0.34,
-      );
-    } else if (state.fountain && !state.fountain.used && !sliding) {
-      atmo.setLight(
-        5,
-        {
-          x: state.fountain.x / ARENA_W,
-          y: state.fountain.y / ARENA_H,
-          radius: 0.2,
-          r: 0.36,
-          g: 0.78,
-          b: 0.46,
-        },
-        0.28,
-      );
-    } else {
-      atmo.setLight(5, null);
     }
   }
 

@@ -65,8 +65,8 @@ type Particle = {
   color: number;
   drag: number;
   gravity: number;
-  /** 'dot' = square pixel, 'spark' = streak along velocity, 'ring' = expanding circle */
-  shape: 'dot' | 'spark' | 'ring';
+  /** 'dot' = square pixel, 'spark' = streak along velocity */
+  shape: 'dot' | 'spark';
 };
 
 const MAX_PARTICLES = 240;
@@ -146,11 +146,7 @@ export class FxParticles {
     for (const p of this.items) {
       const life = p.ttl / p.maxTtl;
       const alpha = Math.min(1, life * 1.6);
-      if (p.shape === 'ring') {
-        const r = p.size * (1 + (1 - life) * 4);
-        g.lineStyle(Math.max(1.5, 4 * life), p.color, alpha);
-        g.strokeCircle(p.x, p.y, r);
-      } else if (p.shape === 'spark') {
+      if (p.shape === 'spark') {
         const len = Math.max(4, Math.hypot(p.vx, p.vy) * 0.045) * (0.5 + life);
         const a = Math.atan2(p.vy, p.vx);
         g.lineStyle(Math.max(1.5, p.size * life), p.color, alpha);

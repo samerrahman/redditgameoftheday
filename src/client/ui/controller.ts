@@ -28,7 +28,7 @@ import { ENTITY_LABELS, GAME_META, getDailyTheme, RELIC_SPRITE_FRAMES } from '..
 import type { InputController } from '../game/input.ts';
 import type { PlatformAdapter } from '../platform/adapter.ts';
 import { animateHero, type HeroLook } from './heroPreview.ts';
-import { createAtlasIcon } from './atlasIcon.ts';
+import { createAtlasIcon, createRelicIcon } from './atlasIcon.ts';
 import { renderShopView } from './shopView.ts';
 
 function getEl(id: string): HTMLElement {
@@ -403,6 +403,8 @@ export class GameUIController {
     });
 
     this.endMenuBtn.addEventListener('click', () => {
+      this.lastRelicKey = '__reset__';
+      this.hudRelics.replaceChildren();
       this.sim.setPhase('start');
       this.syncStartScreen();
       this.syncVisibility();
@@ -429,6 +431,8 @@ export class GameUIController {
     });
 
     this.quitBtn.addEventListener('click', () => {
+      this.lastRelicKey = '__reset__';
+      this.hudRelics.replaceChildren();
       this.sim.setPhase('start');
       this.syncStartScreen();
       this.syncVisibility();
@@ -576,7 +580,8 @@ export class GameUIController {
     this.lowHpFx.classList.remove('is-low', 'is-critical', 'is-hurt');
     this.lowHpFx.style.setProperty('--low-hp-strength', '0');
     this.lastRoomText = '';
-    this.lastRelicKey = '';
+    this.lastRelicKey = '__reset__';
+    this.hudRelics.replaceChildren();
     this.lastBossKey = '';
     this.lastMinimapKey = '';
     this.lastGems = -1;
@@ -719,7 +724,7 @@ export class GameUIController {
       const gemsPill = document.createElement('span');
       gemsPill.className = 'pixel-stat gem-text';
       gemsPill.append(
-        makePixelStatIcon('./assets/icons/gem.svg'),
+        makePixelStatIcon('./assets/icons/gem.png'),
         document.createTextNode(`+${gemsEarned}`),
       );
       this.endEssLoot.replaceChildren(coinsPill, gemsPill);
@@ -770,7 +775,7 @@ export class GameUIController {
         const chip = document.createElement('span');
         chip.className = 'relic-badge';
         chip.append(
-          createAtlasIcon(RELIC_SPRITE_FRAMES[id], 1),
+          createRelicIcon(RELIC_SPRITE_FRAMES[id], 1),
           document.createTextNode(`${def.name}${lv > 1 ? ` Lv ${lv}` : ''}`),
         );
         this.endRelics.appendChild(chip);
@@ -802,7 +807,7 @@ export class GameUIController {
       const badge = document.createElement('span');
       badge.className = 'relic-badge';
       badge.append(
-        createAtlasIcon(RELIC_SPRITE_FRAMES[id], 1),
+        createRelicIcon(RELIC_SPRITE_FRAMES[id], 1),
         document.createTextNode(`${def.shortTag}${lv > 1 ? ` ×${lv}` : ''}`),
       );
       this.hudRelics.appendChild(badge);

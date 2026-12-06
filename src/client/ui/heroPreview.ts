@@ -113,8 +113,8 @@ function drawFrame(
   bctx.fillRect(7, 23, 10, 2);
   bctx.fillRect(8, 25, 8, 1);
 
-  const idleIdx = animate ? Math.floor(t * 5) % 4 : 0;
-  const hatIdx = animate ? Math.floor(t * 6) % 4 : 0;
+  const idleIdx = animate ? (Math.floor(t * 2.5) % 2 === 0 ? 0 : 2) : 0;
+  const hatIdx = animate ? (Math.floor(t * 3.5) % 2 === 0 ? 0 : 2) : 0;
   const prefix = heroPrefix(look.costume);
   const heroRect = bundle.frames.get(`${prefix}_idle_${idleIdx}`) ?? bundle.frames.get('default_idle_0');
   const accId = accessoryIdOf(look.accessory);
@@ -167,7 +167,6 @@ function drawFrame(
   if (accId !== null) {
     const hatRect = bundle.frames.get(`hat_${accId}_${hatIdx}`) ?? bundle.frames.get(`hat_${accId}_0`);
     if (hatRect) {
-      const breathBob = idleIdx === 1 ? 1 : 0;
       bctx.drawImage(
         bundle.img,
         hatRect.x,
@@ -175,7 +174,7 @@ function drawFrame(
         hatRect.w,
         hatRect.h,
         0,
-        breathBob,
+        0,
         hatRect.w,
         hatRect.h,
       );

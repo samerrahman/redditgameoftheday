@@ -177,20 +177,20 @@ THEME_SPECS: dict[str, ThemeSpec] = {
         interior_dark_keep=((107, 45, 92), (107, 53, 32)),
         outline_luma_max=0.28,
         floor=ColorProfile(
-            sat_scale=0.54, high_sat_knee=0.34, high_sat_compress=0.48,
-            val_scale=0.92, cool_shadow_amt=0.14, warm_highlight_amt=0.10, contrast_lift=-0.08,
+            sat_scale=0.96, high_sat_knee=0.72, high_sat_compress=0.90,
+            val_scale=0.98, cool_shadow_amt=0.06, warm_highlight_amt=0.04, contrast_lift=0.0,
         ),
         wall=ColorProfile(
-            sat_scale=0.74, high_sat_knee=0.45, high_sat_compress=0.54,
-            val_scale=0.94, cool_shadow_amt=0.20, warm_highlight_amt=0.14,
+            sat_scale=0.98, high_sat_knee=0.72, high_sat_compress=0.90,
+            val_scale=1.0, cool_shadow_amt=0.10, warm_highlight_amt=0.10,
         ),
         prop=ColorProfile(
-            sat_scale=0.78, high_sat_knee=0.48, high_sat_compress=0.54,
-            val_scale=0.97, cool_shadow_amt=0.24, warm_highlight_amt=0.16,
+            sat_scale=1.0, high_sat_knee=0.75, high_sat_compress=0.92,
+            val_scale=1.02, cool_shadow_amt=0.12, warm_highlight_amt=0.14,
         ),
         mob=ColorProfile(
-            sat_scale=0.78, high_sat_knee=0.48, high_sat_compress=0.55,
-            val_scale=0.97, cool_shadow_amt=0.24, warm_highlight_amt=0.16,
+            sat_scale=1.0, high_sat_knee=0.75, high_sat_compress=0.92,
+            val_scale=1.02, cool_shadow_amt=0.12, warm_highlight_amt=0.14,
         ),
         cel_mob_prefixes=("chaser_", "shooter_", "boss_"),
         cel_prop_names=("gumdrop", "gumdrop_mint"),
@@ -823,17 +823,18 @@ def load_source_image(sheet_name: str, orig_dir: Path | None) -> tuple[Image.Ima
     already_marked = bool(disk_img.info.get(RESTYLE_MARKER_KEY))
 
     if already_marked:
-        try:
-            res = subprocess.run(
-                ["git", "-C", str(ROOT), "show", f"HEAD:public/assets/themes/{sheet_name}_sheet.png"],
-                check=True,
-                capture_output=True,
-            )
-            head_img = Image.open(io.BytesIO(res.stdout))
-            if not head_img.info.get(RESTYLE_MARKER_KEY):
-                return head_img.convert("RGBA"), False
-        except Exception:
-            pass
+        for rev in ("HEAD", "60952e8"):
+            try:
+                res = subprocess.run(
+                    ["git", "-C", str(ROOT), "show", f"{rev}:public/assets/themes/{sheet_name}_sheet.png"],
+                    check=True,
+                    capture_output=True,
+                )
+                rev_img = Image.open(io.BytesIO(res.stdout))
+                if not rev_img.info.get(RESTYLE_MARKER_KEY):
+                    return rev_img.convert("RGBA"), False
+            except Exception:
+                pass
         return disk_img.convert("RGBA"), True
 
     return disk_img.convert("RGBA"), False

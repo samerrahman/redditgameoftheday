@@ -1720,13 +1720,13 @@ export class GameSimulation {
 
   private triggerArcConduit(sourceEnemy: EnemyEntity, level: number): void {
     const s = this.state;
-    const maxTargets = 2 + (level - 1);
-    const dmg = (18 + 8 * (level - 1)) * s.player.damageBonusMult * this.getEffectivePlayerDamageMult();
+    const maxTargets = 1 + (level - 1);
+    const dmg = (11 + 5 * (level - 1)) * s.player.damageBonusMult * this.getEffectivePlayerDamageMult();
 
     const candidates = s.enemies
       .filter((e) => e.id !== sourceEnemy.id && e.spawnShieldTimer <= 0 && e.leapZ <= 24)
       .map((e) => ({ e, dist: Math.hypot(e.x - sourceEnemy.x, e.y - sourceEnemy.y) }))
-      .filter((item) => item.dist <= 210)
+      .filter((item) => item.dist <= 165)
       .sort((a, b) => a.dist - b.dist)
       .slice(0, maxTargets);
 
@@ -2438,7 +2438,8 @@ export class GameSimulation {
         return;
       }
       if (enemy.attackKind === 'lunge' || enemy.attackKind === 'chomp_chain') {
-        if (enemy.stateTimer > 0.12) this.aimAtPlayer(enemy, 0.05, 12);
+        const lockCutoff = enemy.attackKind === 'chomp_chain' ? 0.22 : 0.12;
+        if (enemy.stateTimer > lockCutoff) this.aimAtPlayer(enemy, 0.05, 12);
       }
       if (enemy.stateTimer > 0) return;
       if (enemy.attackKind === 'slime_split') {
@@ -2457,7 +2458,7 @@ export class GameSimulation {
         enemy.attackFired = false;
       }
     } else if (enemy.state === 'attack') {
-      const spd = (isBoss ? 540 : 440) * s.modifier.enemySpeedMult;
+      const spd = (isBoss ? 455 : 440) * s.modifier.enemySpeedMult;
       this.moveWithSlide(enemy, Math.cos(enemy.aimAngle) * spd * dt, Math.sin(enemy.aimAngle) * spd * dt);
       this.contactHit(enemy, 14);
       enemy.stateTimer -= dt;
@@ -2465,8 +2466,8 @@ export class GameSimulation {
         if (enemy.attackKind === 'chomp_chain' && enemy.burstLeft > 0) {
           enemy.burstLeft -= 1;
           enemy.state = 'telegraph';
-          enemy.stateTimer = 0.22;
-          enemy.telegraphDuration = 0.22;
+          enemy.stateTimer = 0.50;
+          enemy.telegraphDuration = 0.50;
           enemy.attackFired = false;
           return;
         }

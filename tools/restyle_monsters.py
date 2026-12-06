@@ -182,13 +182,13 @@ WORLD_INKS: dict[str, str] = {
 
 WORLD_RAMPS: dict[str, dict[str, tuple[str, str, str, str]]] = {
     "candy": {
-        "mint": ("#234d4d", "#3d947b", "#78c7a3", "#d9f0db"),
-        "berry": ("#6e2445", "#b84267", "#e06c8e", "#f5c2cd"),
-        "plum": ("#412759", "#6952a3", "#9b84cf", "#dfd1ed"),
-        "caramel": ("#4a2523", "#7d4832", "#ba7749", "#e8ba82"),
-        "butter": ("#a86e2d", "#dba544", "#f0cf73", "#f7edd0"),
-        "skyice": ("#36749e", "#61a8cc", "#9fd5e6", "#e6f2eb"),
-        "cream": ("#a68794", "#cfb3ba", "#ebe0dc", "#f7f0e6"),
+        "mint": ("#245c58", "#42b88f", "#7ef0b8", "#dafce8"),
+        "berry": ("#852452", "#eb4d80", "#ff7da8", "#ffc7de"),
+        "plum": ("#4b2969", "#7b5dc7", "#ab8cf5", "#e8d6ff"),
+        "caramel": ("#5e2b21", "#995135", "#d9884a", "#f7cc88"),
+        "butter": ("#ba7929", "#f2b83d", "#ffe066", "#fff6d6"),
+        "skyice": ("#3584bd", "#66c2f5", "#a3e4ff", "#ebfaff"),
+        "cream": ("#bd95a6", "#e6c7d2", "#fff0f5", "#fffafc"),
     },
     "neon": {
         "slate": ("#23213d", "#343659", "#4e5482", "#7c84b0"),

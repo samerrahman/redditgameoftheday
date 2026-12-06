@@ -104,7 +104,7 @@ ROYAL_PAL = {
     "G": (181, 121, 51, 255),   # #b57933 antique ochre
     "g": (223, 176, 92, 255),   # #dfb05c warm antique gold highlight
     "p": (243, 230, 200, 255),  # #f3e6c8 parchment scroll / cream
-    "P": (204, 181, 145, 255),  # #ccb591 parchment shade
+    "P": SKIN_MID,              # reuse warm ochre-tan for parchment shade (14-color budget)
     "e": (223, 176, 92, 255),   # reuse warm gold for amber eye base
     "y": (243, 230, 200, 255),  # reuse warm parchment cream for bright eye/brooch spark
     "q": (153, 214, 214, 255),  # #99d6d6 subtle arcane brooch gem
@@ -180,7 +180,7 @@ def shift_upper_breath(cell20: Image.Image) -> Image.Image:
 
 
 def make_step_walk_20(base20: Image.Image, side: str) -> Image.Image:
-    """Lift left or right foot 1px cleanly and raise body 1px for a crisp run stride."""
+    """Lift left or right foot 1px cleanly at steady body height (zero vertical bob/squash)."""
     lifted = base20.copy()
     px = lifted.load()
     # Left foot x=4..9, right foot x=10..15 in 20x20
@@ -188,7 +188,7 @@ def make_step_walk_20(base20: Image.Image, side: str) -> Image.Image:
     for x in x_range:
         px[x, 16] = px[x, 17]
         px[x, 17] = (0, 0, 0, 0)
-    return shift_img(lifted, 0, -1)
+    return lifted
 
 
 def apply_rim_highlight(
@@ -266,22 +266,13 @@ def build_crimson() -> dict[str, Image.Image]:
         ],
     )
 
-    # Blink frame (left eye closes cleanly to skin mid, knot settles)
-    idle3 = set_px(
-        idle0,
-        [
-            (8, 9, CRIMSON_PAL["m"]),
-            (16, 7, CRIMSON_PAL["C"]),
-            (16, 8, CRIMSON_PAL["#"]),
-            (17, 8, None),
-        ],
-    )
+    # Crisp 2-step idle at steady height (no vertical squash or busy blink)
+    idle1 = idle0.copy()
+    idle3 = idle2.copy()
 
-    idle1 = shift_upper_breath(idle0)
-
-    # Run cycle: left step + tail whip, contact squash, right step + tail dip, pass
+    # Crisp 2-step run stride at steady height (left foot lift / right foot lift)
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = idle0.copy()
     run2 = make_step_walk_20(
         set_px(
             idle0,
@@ -297,28 +288,28 @@ def build_crimson() -> dict[str, Image.Image]:
         ),
         "right",
     )
-    run3 = set_px(idle0, [(9, 13, CRIMSON_PAL["y"])])
+    run3 = idle0.copy()
 
-    # Dash: lean forward (+1x), bandana tail sweeps briskly within x<=18
-    dash0_base = shift_upper_breath(shift_img(idle0, 1, 0))
+    # Dash: lean forward (+1x) at steady full height
+    dash0_base = shift_img(idle0, 1, 0)
     dash0_base = set_px(
         dash0_base,
         [
             (17, 7, CRIMSON_PAL["R"]),
             (18, 7, CRIMSON_PAL["#"]),
             (17, 8, CRIMSON_PAL["#"]),
-            (10, 14, CRIMSON_PAL["y"]),
+            (10, 13, CRIMSON_PAL["y"]),
         ],
     )
     dash0 = apply_rim_highlight(dash0_base, CRIMSON_PAL["l"], bottom_keep_y=17)
-    dash1 = apply_rim_highlight(shift_img(idle0, 0, -1), CRIMSON_PAL["l"], bottom_keep_y=16)
+    dash1 = apply_rim_highlight(idle2, CRIMSON_PAL["l"], bottom_keep_y=17)
 
-    # Charge: braced compression + glowing brass/eye focus
-    charge0 = apply_rim_highlight(shift_upper_breath(idle0), CRIMSON_PAL["g"], bottom_keep_y=17)
+    # Charge: braced steady-height glow
+    charge0 = apply_rim_highlight(idle0, CRIMSON_PAL["g"], bottom_keep_y=17)
     charge1 = apply_rim_highlight(
-        shift_img(set_px(idle2, [(8, 9, CRIMSON_PAL["y"]), (10, 12, CRIMSON_PAL["y"])]), 0, -1),
+        set_px(idle2, [(8, 9, CRIMSON_PAL["y"]), (10, 12, CRIMSON_PAL["y"])]),
         CRIMSON_PAL["l"],
-        bottom_keep_y=16,
+        bottom_keep_y=17,
     )
 
     return {
@@ -376,42 +367,34 @@ def build_forest() -> dict[str, Image.Image]:
         ],
     )
 
-    # Blink frame
-    idle3 = set_px(
-        idle0,
-        [
-            (8, 9, FOREST_PAL["m"]),
-            (12, 9, FOREST_PAL["m"]),
-        ],
-    )
+    idle1 = idle0.copy()
+    idle3 = idle2.copy()
 
-    idle1 = shift_upper_breath(idle0)
-
-    # Run frames: cloak hem billows + quiver stays cleanly outlined
+    # Crisp 2-step run stride at steady height
     run0 = make_step_walk_20(
         set_px(idle2, [(3, 15, FOREST_PAL["h"]), (15, 15, FOREST_PAL["f"])]),
         "left",
     )
-    run1 = shift_upper_breath(idle0)
+    run1 = idle0.copy()
     run2 = make_step_walk_20(
         set_px(idle0, [(16, 14, FOREST_PAL["f"]), (12, 12, FOREST_PAL["z"])]),
         "right",
     )
-    run3 = set_px(idle0, [(12, 12, FOREST_PAL["y"])])
+    run3 = idle0.copy()
 
-    # Dash & Charge
+    # Dash & Charge at steady full height
     dash0 = apply_rim_highlight(
-        shift_upper_breath(shift_img(idle2, 1, 0)),
+        shift_img(idle2, 1, 0),
         FOREST_PAL["h"],
         bottom_keep_y=17,
     )
-    dash1 = apply_rim_highlight(shift_img(idle0, 0, -1), FOREST_PAL["h"], bottom_keep_y=16)
+    dash1 = apply_rim_highlight(idle0, FOREST_PAL["h"], bottom_keep_y=17)
 
-    charge0 = apply_rim_highlight(shift_upper_breath(idle0), FOREST_PAL["z"], bottom_keep_y=17)
+    charge0 = apply_rim_highlight(idle0, FOREST_PAL["z"], bottom_keep_y=17)
     charge1 = apply_rim_highlight(
-        shift_img(set_px(idle2, [(13, 12, FOREST_PAL["y"])]), 0, -1),
+        set_px(idle2, [(13, 12, FOREST_PAL["y"])]),
         FOREST_PAL["h"],
-        bottom_keep_y=16,
+        bottom_keep_y=17,
     )
 
     return {
@@ -431,7 +414,7 @@ def build_forest() -> dict[str, Image.Image]:
 
 
 def build_viking() -> dict[str, Image.Image]:
-    """3. Frost Viking: brushed slate-iron horned helm with NOTCHED/CHIPPED right horn & noseguard, asymmetric shaggy cream-to-slate wolf pelt, riveted belt."""
+    """3. Frost Viking: brushed slate-iron horned helm, unobstructed warm Norse face & russet beard, shoulder wolf-pelt mantle, riveted belt."""
     base_rows = [
         "....................",  # 0
         "....................",  # 1
@@ -440,12 +423,12 @@ def build_viking() -> dict[str, Image.Image]:
         ".#Vv#.~wccIIIS#.#...",  # 4  left horn curves cleanly; right horn notched at x=15
         ".#vVvSwccIIISSSvp#..",  # 5  horns socketed into slate-iron helm (S); chipped right horn
         "..###ccIISSSISvp#...",  # 6  helm brow band + right horn base connected cleanly
-        "...##ccIIwIIcc###...",  # 7  helm rim + noseguard top w at x=10
-        "....#ssscwcsss#.....",  # 8  noseguard c/w between brow
-        "....#sskIkssks#.....",  # 9  eyes at x=8,12 separated by steel noseguard I
-        "....#mBbbwbbbm#.....",  # 10 russet beard + noseguard tip
-        "...##VVvBbbBtt#.....",  # 11 asymmetric shaggy wolf pelt on left shoulder -> tunic right
-        "..#VVvvPpbbttII#....",  # 12 cream-to-slate wolf pelt draping diagonally across chest
+        "...##ccIIIIIIcc##...",  # 7  clean steel brow rim (open face below)
+        "....#sssssssss#.....",  # 8  clear open forehead/cheeks
+        "....#sskssskss#.....",  # 9  clean dark eyes at x=8,12
+        "....#mBbbbbbbm#.....",  # 10 tidy russet beard (no white obstruction on face)
+        "....#PpbBbbBtt#.....",  # 11 beard over muted slate-taupe collar & tunic
+        "..##VVvpBbbttII#....",  # 12 wolf-pelt mantle draped cleanly on left shoulder only
         ".#VVvvP#tttttttt#...",  # 13 shaggy left shoulder tuft + nordic tunic right
         ".#vvP#bwbSSwSSwb#...",  # 14 riveted leather/iron belt (3 crisp steel rivets w!)
         "..#P#SS#ttTTtt#II#..",  # 15 pelt tip + armored greaves
@@ -456,50 +439,42 @@ def build_viking() -> dict[str, Image.Image]:
     ]
     idle0 = paint_grid(20, 20, base_rows, VIKING_PAL)
 
-    # Glint & pelt fluff bounce
+    # Glint & pelt fluff bounce (clean, steady height)
     idle2 = set_px(
         idle0,
         [
             (2, 4, VIKING_PAL["V"]),   # left horn shine
-            (10, 8, VIKING_PAL["w"]),  # noseguard specular
+            (9, 7, VIKING_PAL["w"]),   # brow rim specular
             (2, 13, VIKING_PAL["V"]),  # wolf pelt fluff highlight
             (10, 14, VIKING_PAL["V"]), # center belt rivet gleam
         ],
     )
 
-    # Blink frame
-    idle3 = set_px(
-        idle0,
-        [
-            (8, 9, VIKING_PAL["m"]),
-            (12, 9, VIKING_PAL["m"]),
-        ],
-    )
+    idle1 = idle0.copy()
+    idle3 = idle2.copy()
 
-    idle1 = shift_upper_breath(idle0)
-
-    # Run frames
+    # Run frames (steady height, clean alternating foot lift)
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = idle0.copy()
     run2 = make_step_walk_20(
         set_px(idle0, [(1, 13, None), (2, 13, VIKING_PAL["#"]), (3, 14, VIKING_PAL["P"])]),
         "right",
     )
-    run3 = set_px(idle0, [(10, 14, VIKING_PAL["V"])])
+    run3 = idle0.copy()
 
-    # Dash & Charge (use brushed steel c for rim so horns & helm stay crisp!)
+    # Dash & Charge at steady full height
     dash0 = apply_rim_highlight(
-        shift_upper_breath(shift_img(idle2, 1, 0)),
+        shift_img(idle2, 1, 0),
         VIKING_PAL["c"],
         bottom_keep_y=17,
     )
-    dash1 = apply_rim_highlight(shift_img(idle0, 0, -1), VIKING_PAL["c"], bottom_keep_y=16)
+    dash1 = apply_rim_highlight(idle0, VIKING_PAL["c"], bottom_keep_y=17)
 
-    charge0 = apply_rim_highlight(shift_upper_breath(idle0), VIKING_PAL["c"], bottom_keep_y=17)
+    charge0 = apply_rim_highlight(idle0, VIKING_PAL["c"], bottom_keep_y=17)
     charge1 = apply_rim_highlight(
-        shift_img(set_px(idle2, [(7, 5, VIKING_PAL["w"]), (10, 14, VIKING_PAL["V"])]), 0, -1),
+        set_px(idle2, [(7, 5, VIKING_PAL["w"]), (10, 14, VIKING_PAL["V"])]),
         VIKING_PAL["c"],
-        bottom_keep_y=16,
+        bottom_keep_y=17,
     )
 
     return {
@@ -557,45 +532,35 @@ def build_royal() -> dict[str, Image.Image]:
         ],
     )
 
-    # Blink frame (softly closes eyes to skin mid)
-    idle3 = set_px(
-        idle0,
-        [
-            (8, 8, ROYAL_PAL["m"]),
-            (8, 9, ROYAL_PAL["m"]),
-            (12, 8, ROYAL_PAL["m"]),
-            (12, 9, ROYAL_PAL["m"]),
-        ],
-    )
+    idle1 = idle0.copy()
+    idle3 = idle2.copy()
 
-    idle1 = shift_upper_breath(idle0)
-
-    # Run frames
+    # Run frames at steady height
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = idle0.copy()
     run2 = make_step_walk_20(
         set_px(idle0, [(7, 9, ROYAL_PAL["e"]), (13, 9, ROYAL_PAL["e"]), (14, 14, ROYAL_PAL["p"])]),
         "right",
     )
-    run3 = set_px(idle0, [(10, 12, ROYAL_PAL["y"])])
+    run3 = idle0.copy()
 
-    # Dash & Charge
+    # Dash & Charge at steady full height
     dash0 = apply_rim_highlight(
-        shift_upper_breath(shift_img(idle2, 1, 0)),
+        shift_img(idle2, 1, 0),
         ROYAL_PAL["g"],
         bottom_keep_y=17,
     )
-    dash1 = apply_rim_highlight(shift_img(idle0, 0, -1), ROYAL_PAL["i"], bottom_keep_y=16)
+    dash1 = apply_rim_highlight(idle0, ROYAL_PAL["i"], bottom_keep_y=17)
 
     charge0 = apply_rim_highlight(
-        shift_upper_breath(set_px(idle0, [(7, 9, ROYAL_PAL["y"]), (13, 9, ROYAL_PAL["y"])])),
+        set_px(idle0, [(7, 9, ROYAL_PAL["y"]), (13, 9, ROYAL_PAL["y"])]),
         ROYAL_PAL["g"],
         bottom_keep_y=17,
     )
     charge1 = apply_rim_highlight(
-        shift_img(idle2, 0, -1),
+        idle2,
         ROYAL_PAL["y"],
-        bottom_keep_y=16,
+        bottom_keep_y=17,
     )
 
     return {
@@ -657,24 +622,12 @@ def build_shadow() -> dict[str, Image.Image]:
         ],
     )
 
-    # Blink frame (slits close over dark mask cavity)
-    idle3 = set_px(
-        idle0,
-        [
-            (7, 8, SHADOW_PAL["D"]),
-            (8, 8, SHADOW_PAL["D"]),
-            (11, 8, SHADOW_PAL["D"]),
-            (12, 8, SHADOW_PAL["D"]),
-            (8, 9, SHADOW_PAL["D"]),
-            (12, 9, SHADOW_PAL["D"]),
-        ],
-    )
+    idle1 = idle0.copy()
+    idle3 = idle2.copy()
 
-    idle1 = shift_upper_breath(idle0)
-
-    # Run frames: crimson scarf whips horizontally/upward as shinobi sprints
+    # Run frames at steady height
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = idle0.copy()
     run2 = make_step_walk_20(
         set_px(
             idle0,
@@ -689,28 +642,28 @@ def build_shadow() -> dict[str, Image.Image]:
         ),
         "right",
     )
-    run3 = set_px(idle0, [(8, 8, SHADOW_PAL["q"]), (12, 8, SHADOW_PAL["q"])])
+    run3 = idle0.copy()
 
-    # Dash & Charge (use cool steel-indigo h on dash/charge0 so silhouette stays sleek!)
-    dash0_base = shift_upper_breath(shift_img(idle0, 1, 0))
+    # Dash & Charge at steady full height
+    dash0_base = shift_img(idle0, 1, 0)
     dash0_base = set_px(
         dash0_base,
         [
-            (9, 9, SHADOW_PAL["q"]),
-            (13, 9, SHADOW_PAL["q"]),
-            (17, 13, SHADOW_PAL["R"]),
-            (18, 13, SHADOW_PAL["#"]),
+            (9, 8, SHADOW_PAL["q"]),
+            (13, 8, SHADOW_PAL["q"]),
+            (17, 12, SHADOW_PAL["R"]),
+            (18, 12, SHADOW_PAL["#"]),
         ],
     )
     dash0 = apply_rim_highlight(dash0_base, SHADOW_PAL["h"], bottom_keep_y=17)
-    dash0 = set_px(dash0, [(18, 13, SHADOW_PAL["#"]), (18, 14, SHADOW_PAL["#"])])
-    dash1 = apply_rim_highlight(shift_img(idle0, 0, -1), SHADOW_PAL["h"], bottom_keep_y=16)
+    dash0 = set_px(dash0, [(18, 12, SHADOW_PAL["#"]), (18, 13, SHADOW_PAL["#"])])
+    dash1 = apply_rim_highlight(idle2, SHADOW_PAL["h"], bottom_keep_y=17)
 
-    charge0 = apply_rim_highlight(shift_upper_breath(idle0), SHADOW_PAL["h"], bottom_keep_y=17)
+    charge0 = apply_rim_highlight(idle0, SHADOW_PAL["h"], bottom_keep_y=17)
     charge1 = apply_rim_highlight(
-        shift_img(idle2, 0, -1),
+        idle2,
         SHADOW_PAL["z"],
-        bottom_keep_y=16,
+        bottom_keep_y=17,
     )
 
     return {

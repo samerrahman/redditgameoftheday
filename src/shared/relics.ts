@@ -40,7 +40,7 @@ export const RELICS: Record<RelicId, RelicDef> = {
     shortTag: 'Arc',
     starter: true,
     synergyImpact: true,
-    summary: (lv) => `Hits chain lightning to ${2 + (lv - 1)} foes (${18 + 8 * (lv - 1)} dmg)`,
+    summary: (lv) => `Hits chain lightning to ${lv} ${lv === 1 ? 'foe' : 'foes'} (${11 + 5 * (lv - 1)} dmg)`,
   },
   decoy_mine: {
     id: 'decoy_mine',

@@ -29,18 +29,62 @@ function resolveFrameOrigin(frame: string): AtlasPoint {
   return { x: 2, y: 2 };
 }
 
-/**
- * Create a crisp pixel-art sprite element backed by the dungeon sprite atlas.
- */
-export function createAtlasIcon(frame: string, scale = 1, className = 'atlas-icon'): HTMLElement {
-  const { x, y } = resolveFrameOrigin(frame);
+const RELICS_ATLAS_URL = './assets/dungeon/relics_atlas.png';
+const RELICS_ATLAS_W = 128;
+const RELICS_ATLAS_H = 38;
+const RELICS_COLS = 7;
+
+const RELIC_ORDER: readonly string[] = [
+  'relic_whetstone',
+  'relic_vitality',
+  'relic_ember_wake',
+  'relic_arc_conduit',
+  'relic_decoy_mine',
+  'relic_rift_cleave',
+  'relic_vortex_slam',
+  'relic_mirror_guard',
+  'relic_reaper_siphon',
+  'relic_volt_nova',
+  'relic_shatter_quake',
+  'relic_phantom_echo',
+  'relic_golden_cleave',
+  'relic_concussion',
+];
+
+function createSheetIcon(
+  url: string,
+  atlasW: number,
+  atlasH: number,
+  x: number,
+  y: number,
+  scale = 1,
+  className = 'atlas-icon',
+): HTMLElement {
   const el = document.createElement('span');
   el.className = className;
   el.setAttribute('aria-hidden', 'true');
   el.style.inlineSize = `${CELL_PX * scale}px`;
   el.style.blockSize = `${CELL_PX * scale}px`;
-  el.style.backgroundImage = `url(${ATLAS_URL})`;
-  el.style.backgroundSize = `${ATLAS_W * scale}px ${ATLAS_H * scale}px`;
+  el.style.backgroundImage = `url(${url})`;
+  el.style.backgroundSize = `${atlasW * scale}px ${atlasH * scale}px`;
   el.style.backgroundPosition = `-${x * scale}px -${y * scale}px`;
   return el;
+}
+
+/**
+ * Create a crisp pixel-art sprite element backed by the dungeon sprite atlas.
+ */
+export function createAtlasIcon(frame: string, scale = 1, className = 'atlas-icon'): HTMLElement {
+  const { x, y } = resolveFrameOrigin(frame);
+  return createSheetIcon(ATLAS_URL, ATLAS_W, ATLAS_H, x, y, scale, className);
+}
+
+/**
+ * Create a crisp bespoke 16x16 pixel-art relic icon backed by relics_atlas.png.
+ */
+export function createRelicIcon(frame: string, scale = 1, className = 'atlas-icon'): HTMLElement {
+  const idx = Math.max(0, RELIC_ORDER.indexOf(frame));
+  const x = 2 + (idx % RELICS_COLS) * 18;
+  const y = 2 + Math.floor(idx / RELICS_COLS) * 18;
+  return createSheetIcon(RELICS_ATLAS_URL, RELICS_ATLAS_W, RELICS_ATLAS_H, x, y, scale, className);
 }
