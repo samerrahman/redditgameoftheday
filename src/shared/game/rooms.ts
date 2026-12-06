@@ -53,6 +53,17 @@ export type ObstacleBlueprint = {
   h: number;
 };
 
+/** Solid north-wall standing decor prop shared between collision sim and Phaser renderer. */
+export type DecorPropBlueprint = {
+  id: number;
+  c: number;
+  r: number;
+  x: number;
+  y: number;
+  tall: boolean;
+  variant: number;
+};
+
 export type RoomRewardType =
   | 'relics'
   | 'coin_cache'
@@ -68,6 +79,7 @@ export type RoomBlueprint = {
   hazards: HazardBlueprint[];
   breakables: BreakableBlueprint[];
   obstacles: ObstacleBlueprint[];
+  decorProps: DecorPropBlueprint[];
   /** Which layout pattern was used (for debugging/tests). */
   layout: RoomLayoutId;
   rewardType: RoomRewardType;
@@ -719,6 +731,42 @@ function withExtras(
  * (preventing 2x2 blobs and creating distinct dead-end leaves), then place the boss
  * at the farthest dead-end and special rooms on the remaining dead-ends.
  */
+function buildDecorProps(
+  rng: SeededRng,
+  roomIndex: number,
+  roomType: RoomType,
+  bp: Pick<RoomBlueprint, 'obstacles' | 'breakables' | 'hazards' | 'waves'>,
+): DecorPropBlueprint[] {
+  const blocked = [
+    ...bp.obstacles.map((o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 })),
+    ...bp.breakables.map((b) => ({ x: b.x, y: b.y })),
+    ...bp.hazards.map((h) => ({ x: h.x, y: h.y })),
+    ...bp.waves.flat().map((w) => ({ x: w.x, y: w.y })),
+  ];
+  const colsToTry = roomType === 'boss' ? [1, 10] : [1, 2, 3, 8, 9, 10];
+  const r = 1;
+  const candidates = colsToTry
+    .map((c) => ({
+      c,
+      r,
+      x: c * CELL_SIZE + CELL_SIZE / 2,
+      y: r * CELL_SIZE + CELL_SIZE / 2,
+    }))
+    .filter((spot) => blocked.every((b) => Math.hypot(b.x - spot.x, b.y - spot.y) >= 64));
+  if (candidates.length === 0) return [];
+  const count = Math.min(candidates.length, roomType === 'boss' ? rng.int(0, 1) : rng.int(0, 3));
+  const picked = rng.shuffle(candidates).slice(0, count);
+  return picked.map((spot, idx) => ({
+    id: roomIndex * 100 + idx,
+    c: spot.c,
+    r: spot.r,
+    x: spot.x,
+    y: spot.y,
+    tall: true,
+    variant: idx,
+  }));
+}
+
 export function buildDailyDungeonMap(
   utcDate: string,
   floor: number,
@@ -739,6 +787,7 @@ export function buildDailyDungeonMap(
     hazards: [],
     breakables: [],
     obstacles: [],
+    decorProps: [],
     layout: 'open',
     rewardType: 'relics',
     hpScale: 1,
@@ -905,6 +954,7 @@ export function buildDailyDungeonMap(
         hazards: [],
         breakables: [],
         obstacles,
+        decorProps: [],
         layout,
         rewardType: 'coin_cache',
         hpScale: scaling.hpScale,
@@ -932,6 +982,7 @@ export function buildDailyDungeonMap(
         hazards: [],
         breakables: buildBossPillars(node.roomIndex, occupiedCells),
         obstacles,
+        decorProps: [],
         layout,
         rewardType: 'boss_chest_and_portals',
         hpScale: scaling.bossHpScale,
@@ -948,6 +999,7 @@ export function buildDailyDungeonMap(
         hazards: buildHazards(roomRng, floorHazard, node.roomIndex, occupiedCells),
         breakables: [],
         obstacles,
+        decorProps: [],
         layout,
         rewardType: 'fountain_and_relics',
         hpScale: scaling.hpScale * 1.1,
@@ -966,6 +1018,7 @@ export function buildDailyDungeonMap(
         hazards: [],
         breakables: [],
         obstacles,
+        decorProps: [],
         layout,
         rewardType: 'synergy_relics',
         hpScale: scaling.hpScale * 1.08,
@@ -985,6 +1038,7 @@ export function buildDailyDungeonMap(
         hazards: buildHazards(roomRng, floorHazard, node.roomIndex, occupiedCells),
         breakables: [],
         obstacles,
+        decorProps: [],
         layout,
         rewardType,
         hpScale: scaling.hpScale * (1 + 0.04 * node.bfsDist),
@@ -1008,6 +1062,13 @@ export function buildDailyDungeonMap(
     // Crates/pillars never sit inside a block.
     node.blueprint.breakables = node.blueprint.breakables.filter(
       (b) => !circleHitsObstacle(b.x, b.y, b.radius, obstacles),
+    );
+    const decorRng = createDailyStream(utcDate, `decor-props-${f}-${node.id}-${node.roomIndex}`);
+    node.blueprint.decorProps = buildDecorProps(
+      decorRng,
+      node.roomIndex,
+      node.blueprint.roomType,
+      node.blueprint,
     );
   }
 

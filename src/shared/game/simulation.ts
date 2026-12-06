@@ -59,6 +59,7 @@ import {
   getFloorBossSpec,
   getFloorScaling,
   oppositeDirection,
+  type DecorPropBlueprint,
   type FloorScaling,
   type ObstacleBlueprint,
   type DailyDungeonMap,
@@ -435,6 +436,8 @@ export type GameState = {
   breakables: BreakableEntity[];
   /** Solid blocks from the room layout; they never break. */
   obstacles: ObstacleBlueprint[];
+  /** Solid north-wall standing props (bookshelves, armor stands, etc.). */
+  decorProps: DecorPropBlueprint[];
   coins: CoinEntity[];
   gems: GemEntity[];
   hearts: HeartEntity[];
@@ -824,6 +827,7 @@ export class GameSimulation {
       hazards: [],
       breakables: [],
       obstacles: [],
+      decorProps: [],
       coins: [],
       gems: [],
       hearts: [],
@@ -964,6 +968,7 @@ export class GameSimulation {
     s.gems = [];
     s.hearts = [];
     s.obstacles = node.blueprint.obstacles;
+    s.decorProps = node.blueprint.decorProps.map((d) => ({ ...d }));
 
     this.refreshMapView();
 
@@ -3691,8 +3696,9 @@ export class GameSimulation {
         continue;
       }
 
-      // Blocks stop every projectile (cover from shooters, and no shooting through walls).
-      if (this.pointInObstacle(proj.x, proj.y, Math.min(proj.radius, 10) * 0.5)) {
+      // Blocks and solid wall furniture stop every projectile.
+      const wallPad = Math.min(proj.radius, 10) * 0.5;
+      if (this.pointInObstacle(proj.x, proj.y, wallPad) || this.pointInDecorProp(proj.x, proj.y, wallPad)) {
         this.spawnParticles(proj.x, proj.y, hitColor, 4, 80);
         if (emberShot) this.placeEmberPatch(proj.x, proj.y);
         continue;
@@ -4749,6 +4755,34 @@ export class GameSimulation {
     for (const ped of s.pedestals) {
       pushCircle(ped.x, ped.y + 8, 13);
     }
+    for (const prop of s.decorProps) {
+      const left = prop.x - 24;
+      const right = prop.x + 24;
+      const top = PLAY_MIN_Y;
+      const bottom = prop.y + 18;
+      const cx = Math.max(left, Math.min(right, body.x));
+      const cy = Math.max(top, Math.min(bottom, body.y));
+      const dx = body.x - cx;
+      const dy = body.y - cy;
+      const d = Math.hypot(dx, dy);
+      if (d >= radius) continue;
+      if (d > 0.0001) {
+        body.x = cx + (dx / d) * radius;
+        body.y = cy + (dy / d) * radius;
+      } else {
+        body.y = bottom + radius;
+      }
+    }
+  }
+
+  private pointInDecorProp(x: number, y: number, pad: number): boolean {
+    return this.state.decorProps.some(
+      (prop) =>
+        x > prop.x - 24 - pad &&
+        x < prop.x + 24 + pad &&
+        y > PLAY_MIN_Y - pad &&
+        y < prop.y + 18 + pad,
+    );
   }
 
   /** Push a circle out of any solid block it overlaps. Returns true if it touched one. */

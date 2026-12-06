@@ -1080,7 +1080,7 @@ export class DungeonScene extends Phaser.Scene {
     });
   }
 
-  /** Scatter props on north/upper walls (and flat floor decals around edges), away from doors and spawn. */
+  /** Render solid north-wall furniture from state.decorProps plus subtle flat floor decals on open edge tiles. */
   private buildBiomeDecor(
     container: Phaser.GameObjects.Container,
     biome: FloorBiome,
@@ -1090,14 +1090,41 @@ export class DungeonScene extends Phaser.Scene {
     rows: number,
     tileSize: number,
   ): void {
+    const standing = biome.decor.filter((d) => !d.flat);
+    if (standing.length > 0 && state.decorProps.length > 0) {
+      const pool = rng.shuffle(standing);
+      const oneTileStanding = standing.find((d) => d.frames.length === 1);
+      state.decorProps.forEach((prop, idx) => {
+        let decor = pool[idx % pool.length]!;
+        if (decor.frames.length > 1 && !prop.tall && oneTileStanding) {
+          decor = oneTileStanding;
+        }
+        const shadow = this.add.image(prop.x, prop.y + 18, 'dungeon', 'shadow_lg').setScale(PIXEL_SCALE).setAlpha(0.65);
+        container.add(shadow);
+        const propDepth = yDepth(prop.y + 18);
+        decor.frames.forEach((frame, i) => {
+          const y = prop.y - (decor.frames.length - 1 - i) * tileSize;
+          const img = this.add
+            .image(prop.x, y, decor.sheet, frame)
+            .setDisplaySize(tileSize, tileSize)
+            .setDepth(propDepth + i * 0.002);
+          this.roomPropSprites.push(img);
+        });
+      });
+    }
+
+    const flatDecor = biome.decor.filter((d) => d.flat);
+    if (flatDecor.length === 0) return;
+
     const midC = cols / 2;
     const midR = rows / 2;
     const blocked = [
+      ...state.decorProps.map((d) => ({ x: d.x, y: d.y })),
       ...state.breakables.map((b) => ({ x: b.x, y: b.y })),
       ...state.hazards.map((h) => ({ x: h.x, y: h.y })),
       ...state.obstacles.map((o) => ({ x: o.x + o.w / 2, y: o.y + o.h / 2 })),
     ];
-    const allSpots: Array<{ c: number; r: number }> = [];
+    const flatSpots: Array<{ c: number; r: number }> = [];
     for (let r = 1; r <= rows - 2; r += 1) {
       for (let c = 1; c <= cols - 2; c += 1) {
         const onEdge = r === 1 || r === rows - 2 || c === 1 || c === cols - 2;
@@ -1110,61 +1137,17 @@ export class DungeonScene extends Phaser.Scene {
         const x = c * tileSize + tileSize / 2;
         const y = r * tileSize + tileSize / 2;
         if (blocked.some((b) => Math.hypot(b.x - x, b.y - y) < 64)) continue;
-        allSpots.push({ c, r });
+        flatSpots.push({ c, r });
       }
     }
-    const flatDecor = biome.decor.filter((d) => d.flat);
-    const standingSpots = allSpots.filter((s) => s.r <= 2);
-    const candidateSpots = flatDecor.length > 0 ? allSpots : standingSpots;
-    const total = biome.decor.reduce((sum, d) => sum + d.weight, 0);
-    const count = Math.min(candidateSpots.length, rng.int(biome.decorCount[0], biome.decorCount[1]));
-    const chosen = rng.shuffle(candidateSpots).slice(0, count);
-    const oneTileStanding = biome.decor.find((d) => d.frames.length === 1 && !d.flat);
-    for (const spot of chosen) {
-      let roll = rng.next() * total;
-      let decor = biome.decor[0]!;
-      for (const d of biome.decor) {
-        roll -= d.weight;
-        if (roll < 0) {
-          decor = d;
-          break;
-        }
-      }
-      // Keep standing props off the south & lower walls (only flat decals belong on lower tiles).
-      if (spot.r > 2 && !decor.flat) {
-        if (flatDecor.length === 0) continue;
-        decor = rng.pick(flatDecor);
-      }
-      // 2-tile tall props belong flush against the north wall (r === 1), never floating lower down.
-      if (decor.frames.length > 1 && spot.r !== 1) {
-        if (oneTileStanding) {
-          decor = oneTileStanding;
-        } else if (flatDecor.length > 0) {
-          decor = rng.pick(flatDecor);
-        } else {
-          continue;
-        }
-      }
+    const flatCount = Math.min(flatSpots.length, rng.int(1, 2));
+    for (const spot of rng.shuffle(flatSpots).slice(0, flatCount)) {
+      const decor = rng.pick(flatDecor);
       const x = spot.c * tileSize + tileSize / 2;
       const baseY = spot.r * tileSize + tileSize / 2;
-      if (decor.flat) {
-        decor.frames.forEach((frame, i) => {
-          const y = baseY - (decor.frames.length - 1 - i) * tileSize;
-          container.add(this.add.image(x, y, decor.sheet, frame).setDisplaySize(tileSize, tileSize));
-        });
-        continue;
-      }
-      const shadow = this.add.image(x, baseY + 18, 'dungeon', 'shadow_lg').setScale(PIXEL_SCALE).setAlpha(0.65);
-      container.add(shadow);
-      // North-wall furniture sits flush behind entities walking along the top row.
-      const propDepth = spot.r === 1 ? yDepth(PLAY_MIN_Y + 12) : yDepth(baseY + tileSize * 0.46);
       decor.frames.forEach((frame, i) => {
         const y = baseY - (decor.frames.length - 1 - i) * tileSize;
-        const img = this.add
-          .image(x, y, decor.sheet, frame)
-          .setDisplaySize(tileSize, tileSize)
-          .setDepth(propDepth + i * 0.002);
-        this.roomPropSprites.push(img);
+        container.add(this.add.image(x, y, decor.sheet, frame).setDisplaySize(tileSize, tileSize));
       });
     }
   }

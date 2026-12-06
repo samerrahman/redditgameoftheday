@@ -2643,10 +2643,11 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       'DungeonScene must render outer side/south walls on foreground wallCapContainer above entities/weapons',
     );
     assert.ok(
-      sceneSrc.includes('spot.r > 2 && !decor.flat') &&
-        sceneSrc.includes('decor.frames.length > 1 && spot.r !== 1'),
-      'buildBiomeDecor must keep standing props off south wall and place 2-tile tall props only against north wall',
+      sceneSrc.includes('state.decorProps.forEach'),
+      'buildBiomeDecor must render north-wall standing furniture directly from shared state.decorProps',
     );
+    const biomesSrc = readFileSync(new URL('../client/config/biomes.ts', import.meta.url), 'utf8');
+    assert.equal(biomesSrc.includes("frames: ['bones']"), false, 'remove white keep bones blob sprite');
   });
 
   void it('gives Armored Warden (elite_charger) heavy poise during attacks and a stun cooldown while preserving wall-crash staggers', () => {
@@ -2779,6 +2780,39 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
     assert.ok(
       Math.hypot(p.x - 340, p.y - 308) >= p.radius + 12.5,
       'player cannot walk through pedestal plinths',
+    );
+  });
+
+  void it('spawns sparse, varied north-wall decorProps per room and blocks walking over/behind them', () => {
+    const map = buildDailyDungeonMap('2026-12-06', 1, 'spikes');
+    const signatures = new Set<string>();
+    for (const room of map.rooms) {
+      const props = room.blueprint.decorProps;
+      assert.ok(props.length <= 3, `room ${room.roomIndex} should have at most 3 standing props, got ${props.length}`);
+      for (const prop of props) {
+        assert.equal(prop.r, 1, 'standing props must sit against north wall (r === 1)');
+        assert.ok(!isNearDoorwayCell(prop.c - 1, prop.r - 1), 'decorProps must avoid doorways');
+      }
+      signatures.add(props.map((d) => `${d.c}:${d.r}`).sort().join('|'));
+    }
+    assert.ok(signatures.size >= 2, 'different rooms should vary their north-wall decor layouts');
+
+    const profile = createDefaultProfile();
+    const sim = new GameSimulation('2026-12-06', profile);
+    sim.startNewRun('2026-12-06', profile, { ignoreDailyWeaponRule: true });
+    sim.state.enemies = [];
+    sim.state.obstacles = [];
+    sim.state.decorProps = [
+      { id: 9201, c: 1, r: 1, x: 1.5 * CELL_SIZE, y: 1.5 * CELL_SIZE, tall: true, variant: 0 },
+    ];
+    const prop = sim.state.decorProps[0]!;
+    const p = sim.state.player;
+    p.x = prop.x;
+    p.y = prop.y;
+    sim.step(idleInput());
+    assert.ok(
+      p.y >= prop.y + 18 + p.radius - 0.5 || Math.abs(p.x - prop.x) >= 24 + p.radius - 0.5,
+      `player must be pushed out of solid north-wall decor prop (got x=${p.x}, y=${p.y})`,
     );
   });
 });

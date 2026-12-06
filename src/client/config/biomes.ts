@@ -78,7 +78,6 @@ export const BIOMES: readonly FloorBiome[] = [
       { sheet: 'keep', frames: ['knight_top', 'knight_bottom'], weight: 3 },
       { sheet: 'keep', frames: ['bookshelf_top', 'bookshelf_bottom'], weight: 2 },
       { sheet: 'keep', frames: ['candles'], weight: 3 },
-      { sheet: 'keep', frames: ['bones'], weight: 2, flat: true },
       { sheet: 'keep', frames: ['urns'], weight: 2 },
       { sheet: 'keep', frames: ['rack'], weight: 2 },
     ],
