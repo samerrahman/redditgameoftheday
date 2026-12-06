@@ -23,7 +23,6 @@ import type {
   RelicId,
   RunSummary,
 } from '../../shared/types.ts';
-import { getFloorBiome } from '../config/biomes.ts';
 import { ENTITY_LABELS, GAME_META, getDailyTheme, RELIC_SPRITE_FRAMES } from '../config/theme.ts';
 import type { InputController } from '../game/input.ts';
 import type { PlatformAdapter } from '../platform/adapter.ts';
@@ -149,7 +148,6 @@ export class GameUIController {
   private readonly startShopBtn = getButton('start-shop-btn');
   private readonly startShopCoins = getEl('start-shop-coins');
   private readonly startDate = getEl('start-date');
-  private readonly startDungeon = getEl('start-dungeon');
   private readonly startModifier = getEl('start-modifier');
   private readonly startDailyRule = getEl('start-daily-rule');
   private readonly startStreak = getEl('start-streak');
@@ -639,15 +637,12 @@ export class GameUIController {
   }
 
   private syncStartScreen(): void {
-    const theme = getDailyTheme(this.utcDate);
-    const startBiome = getFloorBiome(1, this.utcDate);
     const modifier = getDailyModifier(this.utcDate);
     const rule = getDailyRule(this.utcDate);
     const best = this.profile.dailyBest[this.utcDate];
     const { title, tier } = getPlayerTitle(this.profile.bestFloor);
 
     this.startDate.textContent = this.utcDate;
-    this.startDungeon.textContent = `${theme.name} - ${startBiome.name}`;
     this.startModifier.textContent = modifier.banner;
     this.startDailyRule.textContent = rule.label;
     this.startStreak.textContent = `${this.profile.streak}`;

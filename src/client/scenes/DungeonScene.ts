@@ -266,6 +266,7 @@ export class DungeonScene extends Phaser.Scene {
   private heroSprite: Phaser.GameObjects.Sprite | null = null;
   private hatSprite: Phaser.GameObjects.Sprite | null = null;
   private weaponSprite: Phaser.GameObjects.Image | null = null;
+  private offhandWeaponSprite: Phaser.GameObjects.Image | null = null;
   private fountainTop: Phaser.GameObjects.Sprite | null = null;
   private fountainBottom: Phaser.GameObjects.Image | null = null;
 
@@ -392,6 +393,13 @@ export class DungeonScene extends Phaser.Scene {
       .image(ARENA_W / 2, ARENA_H - 90, 'dungeon', 'tile_106')
       .setOrigin(0.5, 0.85)
       .setScale(2.75)
+      .setDepth(14)
+      .setVisible(false);
+
+    this.offhandWeaponSprite = this.add
+      .image(ARENA_W / 2, ARENA_H - 90, 'dungeon', 'tile_103')
+      .setOrigin(0.5, 0.85)
+      .setScale(2.65)
       .setDepth(14)
       .setVisible(false);
 
@@ -2834,6 +2842,62 @@ export class DungeonScene extends Phaser.Scene {
     return enemy.state === 'chase' ? `${base}_run` : `${base}_idle`;
   }
 
+  private computeTwinDaggerStance(
+    cx: number,
+    cy: number,
+    angle: number,
+    heroDepth: number,
+    walkSway: number,
+  ): {
+    main: { x: number; y: number; rot: number; depth: number; scale: number };
+    offhand: { x: number; y: number; rot: number; depth: number; scale: number };
+  } {
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    const cant = 0.24 * (1 - Math.max(0, sinA));
+    const facingNorth = sinA < -0.55;
+    const facingSouth = sinA > 0.55;
+
+    const mainDx = 17 + cosA * 5;
+    const mainDy = sinA * 8 + walkSway;
+    const mainOut = Math.atan2(sinA * 14, mainDx);
+    const mainDepth = facingNorth
+      ? heroDepth - 0.03
+      : facingSouth
+        ? heroDepth + 0.04
+        : cosA >= 0
+          ? heroDepth + 0.04
+          : heroDepth - 0.04;
+
+    const offDx = -17 + cosA * 5;
+    const offDy = sinA * 8 - walkSway;
+    const offOut = Math.atan2(sinA * 14, offDx);
+    const offDepth = facingNorth
+      ? heroDepth - 0.04
+      : facingSouth
+        ? heroDepth + 0.03
+        : cosA < 0
+          ? heroDepth + 0.04
+          : heroDepth - 0.04;
+
+    return {
+      main: {
+        x: cx + mainDx,
+        y: cy + 4 + mainDy,
+        rot: mainOut - cant + Math.PI / 2,
+        depth: mainDepth,
+        scale: 2.65,
+      },
+      offhand: {
+        x: cx + offDx,
+        y: cy + 4 + offDy,
+        rot: offOut + cant + Math.PI / 2,
+        depth: offDepth,
+        scale: 2.65,
+      },
+    };
+  }
+
   private syncPlayer(
     shadowG: Phaser.GameObjects.Graphics,
     fxG: Phaser.GameObjects.Graphics,
@@ -2843,8 +2907,10 @@ export class DungeonScene extends Phaser.Scene {
     if (!this.heroSprite || !this.weaponSprite) return;
 
     const showHero = state.phase !== 'start';
+    const dualWield = showHero && p.weaponId === 'dagger';
     this.heroSprite.setVisible(showHero);
     this.weaponSprite.setVisible(showHero);
+    this.offhandWeaponSprite?.setVisible(dualWield);
     const accId = showHero ? getAccessoryId(p.cosmetic) : null;
     if (!showHero || accId === null) {
       this.hatSprite?.setVisible(false);
@@ -2895,11 +2961,24 @@ export class DungeonScene extends Phaser.Scene {
         this.weaponSprite
           .setPosition(p.x + jitterX + fallDir * 20, p.y + 3)
           .setDepth(heroDepth + 0.04)
-          .setScale(2.75)
+          .setScale(dualWield ? 2.65 : 2.75)
+          .setFlipX(false)
           .setRotation(fallDir * 0.25)
           .setAlpha(1)
           .setTint(0xffffff)
           .setTintMode(Phaser.TintModes.FILL);
+        if (dualWield && this.offhandWeaponSprite) {
+          this.offhandWeaponSprite
+            .setFrame(getWeapon(p.weaponId).sprite)
+            .setPosition(p.x + jitterX - fallDir * 20, p.y + 3)
+            .setDepth(heroDepth - 0.04)
+            .setScale(2.65)
+            .setFlipX(true)
+            .setRotation(-fallDir * 0.25)
+            .setAlpha(1)
+            .setTint(0xffffff)
+            .setTintMode(Phaser.TintModes.FILL);
+        }
       } else {
         const fallU = Math.min(1, (dp - 0.12) / 0.32);
         const fallEase = 1 - Math.pow(1 - fallU, 3);
@@ -2940,11 +3019,27 @@ export class DungeonScene extends Phaser.Scene {
         this.weaponSprite
           .setPosition(clatterX, clatterY)
           .setDepth(heroDepth + 0.04)
-          .setScale(2.75)
+          .setScale(dualWield ? 2.65 : 2.75)
+          .setFlipX(false)
           .setRotation(fallDir * (0.25 + 1.2 * fallEase))
           .setAlpha(weaponAlpha)
           .setTint(0xb87474)
           .setTintMode(Phaser.TintModes.MULTIPLY);
+
+        if (dualWield && this.offhandWeaponSprite) {
+          const offClatterX = p.x - fallDir * (19 + 8 * fallEase);
+          const offClatterY = p.y + 4 + 8 * fallEase - 11 * Math.sin(fallU * Math.PI);
+          this.offhandWeaponSprite
+            .setFrame(getWeapon(p.weaponId).sprite)
+            .setPosition(offClatterX, offClatterY)
+            .setDepth(heroDepth - 0.04)
+            .setScale(2.65)
+            .setFlipX(true)
+            .setRotation(-fallDir * (0.3 + 1.35 * fallEase))
+            .setAlpha(weaponAlpha)
+            .setTint(0xb87474)
+            .setTintMode(Phaser.TintModes.MULTIPLY);
+        }
 
         if (state.phase === 'dying' && dp > 0.4 && dp < 0.78) {
           const soulT = Math.min(1, (dp - 0.4) / 0.34);
@@ -2994,14 +3089,39 @@ export class DungeonScene extends Phaser.Scene {
           .clearTint()
           .play(`hat_${accId}`, true);
       }
-      this.weaponSprite
-        .setPosition(px + Math.cos(walkAngle) * 20, py + Math.sin(walkAngle) * 20 + 3)
-        .setDepth(Math.sin(walkAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
-        .setScale(2.75)
-        .setAlpha(1)
-        .clearTint()
-        .setFrame(getWeapon(p.weaponId).sprite)
-        .setRotation(walkAngle + Math.PI / 2);
+      if (dualWield && this.offhandWeaponSprite) {
+        const walkSway = !this.prefersReducedMotion() ? Math.sin(this.fxClock * 11) * 2.5 : 0;
+        const stance = this.computeTwinDaggerStance(px, py, walkAngle, heroDepth, walkSway);
+        const frame = getWeapon(p.weaponId).sprite;
+        this.weaponSprite
+          .setPosition(stance.main.x, stance.main.y)
+          .setDepth(stance.main.depth)
+          .setScale(stance.main.scale)
+          .setFlipX(false)
+          .setAlpha(1)
+          .clearTint()
+          .setFrame(frame)
+          .setRotation(stance.main.rot);
+        this.offhandWeaponSprite
+          .setPosition(stance.offhand.x, stance.offhand.y)
+          .setDepth(stance.offhand.depth)
+          .setScale(stance.offhand.scale)
+          .setFlipX(true)
+          .setAlpha(1)
+          .clearTint()
+          .setFrame(frame)
+          .setRotation(stance.offhand.rot);
+      } else {
+        this.weaponSprite
+          .setPosition(px + Math.cos(walkAngle) * 20, py + Math.sin(walkAngle) * 20 + 3)
+          .setDepth(Math.sin(walkAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
+          .setScale(2.75)
+          .setFlipX(false)
+          .setAlpha(1)
+          .clearTint()
+          .setFrame(getWeapon(p.weaponId).sprite)
+          .setRotation(walkAngle + Math.PI / 2);
+      }
       return;
     }
 
@@ -3101,6 +3221,117 @@ export class DungeonScene extends Phaser.Scene {
       p.attackAnimTimer > 0 || p.attackEndlagTimer > 0
         ? p.attackAngle
         : Math.atan2(p.facingY, p.facingX);
+
+    if (dualWield && this.offhandWeaponSprite) {
+      const walkSway =
+        moving && !this.prefersReducedMotion() ? Math.sin(this.fxClock * 11) * 2.5 : 0;
+      const stance = this.computeTwinDaggerStance(drawPx, drawPy, baseAngle, heroDepth, walkSway);
+
+      const leadIsOffhand = p.swingCount % 2 === 1;
+      const leadSign = leadIsOffhand ? 1 : -1;
+
+      const buildSwingPose = (
+        angle: number,
+        dist: number,
+        scale: number,
+        isLead: boolean,
+      ): { x: number; y: number; rot: number; depth: number; scale: number } => {
+        const behind = Math.sin(angle) < -0.55;
+        return {
+          x: drawPx + Math.cos(angle) * dist,
+          y: drawPy + Math.sin(angle) * dist + 3,
+          rot: angle + Math.PI / 2,
+          depth: behind
+            ? heroDepth - (isLead ? 0.02 : 0.04)
+            : heroDepth + (isLead ? 0.04 : 0.03),
+          scale,
+        };
+      };
+
+      let mainPose = stance.main;
+      let offPose = stance.offhand;
+
+      if (p.attackAnimTimer > 0) {
+        const leadWhip = 1 - Math.pow(1 - Math.min(1, swingT / 0.55), 3);
+        const leadAngle = baseAngle + leadSign * (-1.05 + leadWhip * 2.05);
+        const leadDist = 20 + Math.sin(Math.min(1, swingT / 0.7) * Math.PI) * 13;
+        const leadScale = 2.75 + Math.sin(Math.min(1, swingT / 0.65) * Math.PI) * 0.75;
+
+        const followT = Math.max(0, Math.min(1, (swingT - 0.14) / 0.72));
+        const followWhip = 1 - Math.pow(1 - followT, 3);
+        const followAngle = baseAngle - leadSign * (-0.75 + followWhip * 1.45);
+        const followDist = 18 + Math.sin(followT * Math.PI) * 8;
+        const followScale = 2.6 + Math.sin(followT * Math.PI) * 0.45;
+
+        const leadPose = buildSwingPose(leadAngle, leadDist, leadScale, true);
+        const followPose = buildSwingPose(followAngle, followDist, followScale, false);
+        mainPose = leadIsOffhand ? followPose : leadPose;
+        offPose = leadIsOffhand ? leadPose : followPose;
+      } else if (p.attackEndlagTimer > 0) {
+        const leadPose = buildSwingPose(baseAngle + leadSign * 1.0, 21, 2.85, true);
+        const followPose = buildSwingPose(baseAngle - leadSign * 0.7, 19, 2.65, false);
+        mainPose = leadIsOffhand ? followPose : leadPose;
+        offPose = leadIsOffhand ? leadPose : followPose;
+      } else if (p.attackCooldown > 0) {
+        const endlagDur = Math.min(
+          p.attackMaxCooldown,
+          weaponDef.endlag * state.modifier.attackCdMult,
+        );
+        const recoverSpan = Math.max(0.01, p.attackMaxCooldown - endlagDur);
+        const recoverT = 1 - Math.min(1, p.attackCooldown / recoverSpan);
+        const ease = recoverT * recoverT * (3 - 2 * recoverT);
+
+        const leadEnd = buildSwingPose(baseAngle + leadSign * 1.0, 21, 2.85, true);
+        const followEnd = buildSwingPose(baseAngle - leadSign * 0.7, 19, 2.65, false);
+        const fromMain = leadIsOffhand ? followEnd : leadEnd;
+        const fromOff = leadIsOffhand ? leadEnd : followEnd;
+
+        const lerpPose = (
+          from: { x: number; y: number; rot: number; depth: number; scale: number },
+          to: { x: number; y: number; rot: number; depth: number; scale: number },
+        ) => ({
+          x: from.x + (to.x - from.x) * ease,
+          y: from.y + (to.y - from.y) * ease,
+          rot: from.rot + Phaser.Math.Angle.Wrap(to.rot - from.rot) * ease,
+          depth: ease < 0.5 ? from.depth : to.depth,
+          scale: from.scale + (to.scale - from.scale) * ease,
+        });
+
+        mainPose = lerpPose(fromMain, stance.main);
+        offPose = lerpPose(fromOff, stance.offhand);
+      }
+
+      this.weaponSprite
+        .setPosition(mainPose.x, mainPose.y)
+        .setDepth(mainPose.depth)
+        .setScale(mainPose.scale)
+        .setFlipX(false)
+        .setAlpha(1)
+        .setFrame(weaponDef.sprite)
+        .setRotation(mainPose.rot);
+
+      this.offhandWeaponSprite
+        .setPosition(offPose.x, offPose.y)
+        .setDepth(offPose.depth)
+        .setScale(offPose.scale)
+        .setFlipX(true)
+        .setAlpha(1)
+        .setFrame(weaponDef.sprite)
+        .setRotation(offPose.rot);
+
+      if (p.attackAnimTimer > 0 && swingT < 0.35) {
+        this.weaponSprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+        this.offhandWeaponSprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      } else if (this.readyFlashTimer > 0) {
+        this.weaponSprite.setTint(0xfde68a).setTintMode(Phaser.TintModes.FILL);
+        this.offhandWeaponSprite.setTint(0xfde68a).setTintMode(Phaser.TintModes.FILL);
+      } else {
+        this.weaponSprite.clearTint();
+        this.offhandWeaponSprite.clearTint();
+      }
+      return;
+    }
+
     let swingOffset = 0;
     let handDist = 20;
     let weaponScale = 2.75;
@@ -3140,6 +3371,7 @@ export class DungeonScene extends Phaser.Scene {
       )
       .setDepth(Math.sin(handAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
       .setScale(weaponScale)
+      .setFlipX(false)
       .setAlpha(1)
       .setFrame(weaponDef.sprite)
       .setRotation(handAngle + Math.PI / 2);

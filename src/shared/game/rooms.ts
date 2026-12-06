@@ -424,11 +424,121 @@ const HAZARD_CELLS: readonly (readonly [number, number])[] = (
   ] as const
 ).filter(([i, j]) => !isNearDoorwayCell(i, j));
 
+/** Minimum center-to-center spacing (px) enforced between spawned explosive barrels (~2.2 tiles). */
+export const BARREL_MIN_SPACING_PX = 124;
+
+/**
+ * Interior cells eligible for explosive barrels: off the outer wall ring, clear
+ * of doorways, central reward/stairs core, and player spawn blast zone.
+ */
+const BARREL_CANDIDATE_CELLS: readonly CellCoord[] = (() => {
+  const cells: CellCoord[] = [];
+  for (let j = 1; j <= LAYOUT_ROWS - 2; j += 1) {
+    for (let i = 1; i <= LAYOUT_COLS - 2; i += 1) {
+      if (isNearDoorwayCell(i, j)) continue;
+      if (i >= 4 && i <= 5 && j >= 2 && j <= 3) continue;
+      if (j === 4 && (i === 3 || i === 6)) continue;
+      cells.push([i, j]);
+    }
+  }
+  return cells;
+})();
+
+/** Maximum explosive barrels allowed in a barrel room given its obstacle block count. */
+export function getMaxBarrelsForObstacles(obstacleCount: number): number {
+  if (obstacleCount <= 0) return 3;
+  if (obstacleCount <= 3) return 2;
+  return 1;
+}
+
+function pickBarrelCells(
+  rng: SeededRng,
+  blockedCells: Set<string>,
+  avoidSpawns: readonly WaveSpawn[] = [],
+): Array<[number, number]> {
+  const obstacleCells = new Set(blockedCells);
+  const obstacleCount = obstacleCells.size;
+  const maxBarrels = getMaxBarrelsForObstacles(obstacleCount);
+  const target =
+    obstacleCount <= 0
+      ? rng.int(2, maxBarrels)
+      : obstacleCount <= 2
+        ? maxBarrels
+        : obstacleCount === 3
+          ? rng.int(1, maxBarrels)
+          : maxBarrels;
+
+  const isObstacle = (i: number, j: number): boolean => obstacleCells.has(`${i},${j}`);
+  const isSolid = (i: number, j: number): boolean =>
+    i < 0 || i >= LAYOUT_COLS || j < 0 || j >= LAYOUT_ROWS || isObstacle(i, j);
+  const clearOfSpawns = (i: number, j: number): boolean => {
+    if (avoidSpawns.length === 0) return true;
+    const pt = cellCenter(i, j);
+    return avoidSpawns.every((sp) => Math.hypot(sp.x - pt.x, sp.y - pt.y) >= CELL_SIZE * 1.4);
+  };
+
+  // Prefer open cells completely clear of orthogonal obstacle blocks and tight pockets/chokes.
+  const openClear: Array<[number, number]> = [];
+  const openNearSpawn: Array<[number, number]> = [];
+  const diagTight: Array<[number, number]> = [];
+  const fallback: Array<[number, number]> = [];
+
+  for (const [i, j] of BARREL_CANDIDATE_CELLS) {
+    if (blockedCells.has(`${i},${j}`)) continue;
+    const orthoObs =
+      (isObstacle(i - 1, j) ? 1 : 0) +
+      (isObstacle(i + 1, j) ? 1 : 0) +
+      (isObstacle(i, j - 1) ? 1 : 0) +
+      (isObstacle(i, j + 1) ? 1 : 0);
+    const diagObs =
+      (isObstacle(i - 1, j - 1) ? 1 : 0) +
+      (isObstacle(i + 1, j - 1) ? 1 : 0) +
+      (isObstacle(i - 1, j + 1) ? 1 : 0) +
+      (isObstacle(i + 1, j + 1) ? 1 : 0);
+    const isChoke =
+      (isSolid(i - 1, j) && isSolid(i + 1, j)) || (isSolid(i, j - 1) && isSolid(i, j + 1));
+
+    if (isChoke || orthoObs >= 2) continue;
+
+    if (orthoObs === 0 && diagObs <= 1) {
+      if (clearOfSpawns(i, j)) openClear.push([i, j]);
+      else openNearSpawn.push([i, j]);
+    } else if (orthoObs === 0) {
+      diagTight.push([i, j]);
+    } else if (orthoObs === 1 && diagObs === 0) {
+      fallback.push([i, j]);
+    }
+  }
+
+  const chosen: Array<[number, number]> = [];
+  const tiers = [
+    rng.shuffle(openClear),
+    rng.shuffle(openNearSpawn),
+    rng.shuffle(diagTight),
+    rng.shuffle(fallback),
+  ];
+  for (const pool of tiers) {
+    for (const [i, j] of pool) {
+      if (chosen.length >= target) break;
+      const wellSpaced = chosen.every(
+        ([pi, pj]) => Math.hypot((i - pi) * CELL_SIZE, (j - pj) * CELL_SIZE) >= BARREL_MIN_SPACING_PX,
+      );
+      if (!wellSpaced) continue;
+      chosen.push([i, j]);
+      blockedCells.add(`${i},${j}`);
+    }
+    if (chosen.length >= target) break;
+  }
+
+  return chosen;
+}
+
 function buildHazards(
   rng: SeededRng,
   hazardType: HazardType,
   roomIndex: number,
   blockedCells: Set<string>,
+  avoidSpawns: readonly WaveSpawn[] = [],
 ): HazardBlueprint[] {
   const hazards: HazardBlueprint[] = [];
   if (hazardType === 'spikes') {
@@ -448,7 +558,7 @@ function buildHazards(
       });
     });
   } else if (hazardType === 'barrels') {
-    const cells = pickFreeCells(HAZARD_CELLS, blockedCells, 4);
+    const cells = pickBarrelCells(rng, blockedCells, avoidSpawns);
     cells.forEach(([i, j], idx) => {
       const pt = cellCenter(i, j);
       hazards.push({
@@ -989,14 +1099,15 @@ export function buildDailyDungeonMap(
         hasHazard: false,
       };
     } else if (gauntletNode && node.id === gauntletNode.id) {
+      const waves = [
+        wave(withExtras(roomRng, [sig, pick(), pick()], f, extra, utcDate)),
+        wave(withExtras(roomRng, [second, pick(), pick(), sig], f, extra, utcDate)),
+      ];
       node.blueprint = {
         roomIndex: node.roomIndex,
         roomType: 'gauntlet',
-        waves: [
-          wave(withExtras(roomRng, [sig, pick(), pick()], f, extra, utcDate)),
-          wave(withExtras(roomRng, [second, pick(), pick(), sig], f, extra, utcDate)),
-        ],
-        hazards: buildHazards(roomRng, floorHazard, node.roomIndex, occupiedCells),
+        waves,
+        hazards: buildHazards(roomRng, floorHazard, node.roomIndex, occupiedCells, waves[0]),
         breakables: [],
         obstacles,
         decorProps: [],
@@ -1028,14 +1139,15 @@ export function buildDailyDungeonMap(
       const rewardType: RoomRewardType = roomRng.next() < 0.55 ? 'relics' : 'coin_cache';
       const waveA = withExtras(roomRng, [sig, pick(), pick()], f, extra, utcDate);
       const waveB = withExtras(roomRng, [second, pick(), sig], f, extra, utcDate);
+      const waves =
+        node.bfsDist <= 1 && f === 1
+          ? [wave(waveA)]
+          : [wave(waveA), wave(waveB)];
       node.blueprint = {
         roomIndex: node.roomIndex,
         roomType: 'escalation',
-        waves:
-          node.bfsDist <= 1 && f === 1
-            ? [wave(waveA)]
-            : [wave(waveA), wave(waveB)],
-        hazards: buildHazards(roomRng, floorHazard, node.roomIndex, occupiedCells),
+        waves,
+        hazards: buildHazards(roomRng, floorHazard, node.roomIndex, occupiedCells, waves[0]),
         breakables: [],
         obstacles,
         decorProps: [],

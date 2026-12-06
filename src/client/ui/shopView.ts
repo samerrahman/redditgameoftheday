@@ -7,7 +7,7 @@ import {
   RARITY_LABELS,
   isCosmeticId,
 } from '../../shared/shop.ts';
-import type { AccessoryId, CosmeticId, CosmeticSlot, CostumeId, PlayerProfile } from '../../shared/types.ts';
+import type { AccessoryId, CosmeticId, CosmeticSlot, CostumeId, PlayerProfile, WeaponId } from '../../shared/types.ts';
 import { WEAPONS, WEAPON_IDS } from '../../shared/weapons.ts';
 import { GAME_META } from '../config/theme.ts';
 import { getDailyRule, isWeaponAllowedByRule } from '../../shared/modifiers.ts';
@@ -41,7 +41,32 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function weaponArt(frame: string, scale: number): HTMLElement {
+function weaponArt(weaponId: WeaponId, frame: string, scale: number): HTMLElement {
+  if (weaponId === 'dagger') {
+    const pair = el('div', 'weapon-art-pair');
+    pair.style.position = 'relative';
+    pair.style.inlineSize = '96px';
+    pair.style.blockSize = '80px';
+    pair.style.display = 'block';
+
+    const daggerScale = Math.max(1, scale - 1);
+    const left = createAtlasIcon(frame, daggerScale, 'weapon-art');
+    left.style.position = 'absolute';
+    left.style.inset = '0';
+    left.style.margin = 'auto';
+    left.style.imageRendering = 'pixelated';
+    left.style.transform = 'translate(-9px, 1px) rotate(-35deg) scaleX(-1)';
+
+    const right = createAtlasIcon(frame, daggerScale, 'weapon-art');
+    right.style.position = 'absolute';
+    right.style.inset = '0';
+    right.style.margin = 'auto';
+    right.style.imageRendering = 'pixelated';
+    right.style.transform = 'translate(9px, -1px) rotate(35deg)';
+
+    pair.append(left, right);
+    return pair;
+  }
   return createAtlasIcon(frame, scale, 'weapon-art');
 }
 
@@ -139,7 +164,7 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
     if (!allowedToday) card.classList.add('is-rule-blocked');
 
     const stage = el('div', 'weapon-stage');
-    stage.appendChild(weaponArt(w.sprite, 5));
+    stage.appendChild(weaponArt(id, w.sprite, 5));
 
     const name = el('h4', 'weapon-name', isTrialForced ? `${w.name} (Today's Trial)` : w.name);
     const tradeoffs = el('ul', 'weapon-tradeoffs');

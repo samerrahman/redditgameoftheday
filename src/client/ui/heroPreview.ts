@@ -12,6 +12,9 @@ const NATIVE_W = 24;
 const NATIVE_H = 28;
 const HERO_OX = 2;
 const HERO_OY = 6;
+// Calm preview cadence (500ms/frame = 2.0s per 4-frame loop) for the Cosmetics tab & hero preview.
+const PREVIEW_IDLE_FPS = 2.0;
+const PREVIEW_HAT_FPS = 2.0;
 
 type AtlasRect = { x: number; y: number; w: number; h: number };
 type CosmeticsBundle = { img: HTMLImageElement; frames: Map<string, AtlasRect> };
@@ -113,8 +116,9 @@ function drawFrame(
   bctx.fillRect(7, 23, 10, 2);
   bctx.fillRect(8, 25, 8, 1);
 
-  const idleIdx = animate ? (Math.floor(t * 2.5) % 2 === 0 ? 0 : 2) : 0;
-  const hatIdx = animate ? (Math.floor(t * 3.5) % 2 === 0 ? 0 : 2) : 0;
+  const idleIdx = animate ? Math.floor(t * PREVIEW_IDLE_FPS) % 4 : 0;
+  const hatIdx = animate ? Math.floor(t * PREVIEW_HAT_FPS) % 4 : 0;
+  const hatBobY = idleIdx === 1 ? 1 : 0;
   const prefix = heroPrefix(look.costume);
   const heroRect = bundle.frames.get(`${prefix}_idle_${idleIdx}`) ?? bundle.frames.get('default_idle_0');
   const accId = accessoryIdOf(look.accessory);
@@ -174,7 +178,7 @@ function drawFrame(
         hatRect.w,
         hatRect.h,
         0,
-        0,
+        hatBobY,
         hatRect.w,
         hatRect.h,
       );

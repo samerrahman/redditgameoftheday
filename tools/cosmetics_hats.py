@@ -438,25 +438,14 @@ def build_hats() -> dict[str, Image.Image]:
         horns_base, [(6, 7, "x"), (6, 8, "X"), (17, 7, "x"), (16, 8, "x")]
     )
 
-    # 10. frog_hat: Earthy moss-sage frog cap with slightly asymmetric blinking bug eyes & rosy cheek dots
+    # 10. frog_hat: Earthy moss-sage frog cap with symmetric bug eyes, subtle symmetric blink & rosy cheek dots
     frog_open = _stamp_rows(
         [
             (4, ".......###....###......."),
             (5, "......#ooM#..#Moo#......"),
             (6, "......#o#M####M#o#......"),
             (7, "......#mMmmmmmmMm#......"),
-            (8, "......#mMMMMMMMFm#......"),
-            (9, "......#MkFFFFFFkM#......"),
-            (10, ".......##########......."),
-        ]
-    )
-    frog_wink = _stamp_rows(
-        [
-            (4, "..............###......."),
-            (5, ".......###...#Moo#......"),
-            (6, "......#mFm####M#o#......"),
-            (7, "......#mMmmmmmmMm#......"),
-            (8, "......#mMMMMMMMFm#......"),
+            (8, "......#mMMMMMMMMm#......"),
             (9, "......#MkFFFFFFkM#......"),
             (10, ".......##########......."),
         ]
@@ -466,14 +455,14 @@ def build_hats() -> dict[str, Image.Image]:
             (5, ".......###....###......."),
             (6, "......#mFm####mFm#......"),
             (7, "......#mMmmmmmmMm#......"),
-            (8, "......#mMMMMMMMFm#......"),
+            (8, "......#mMMMMMMMMm#......"),
             (9, "......#MkFFFFFFkM#......"),
             (10, ".......##########......."),
         ]
     )
     frames["hat_frog_hat_0"] = frog_open
-    frames["hat_frog_hat_1"] = _set_pixels(frog_open, [(8, 5, "#"), (8, 6, "o"), (15, 5, "o")])
-    frames["hat_frog_hat_2"] = frog_wink
+    frames["hat_frog_hat_1"] = _set_pixels(frog_open, [(9, 5, "m"), (14, 5, "m")])
+    frames["hat_frog_hat_2"] = frog_open
     frames["hat_frog_hat_3"] = frog_blink
 
     return frames

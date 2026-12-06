@@ -94,9 +94,10 @@ body {
 
 .menu-logo-art {
   display: block;
-  inline-size: min(384px, 100%);
+  inline-size: min(416px, 100%);
   block-size: auto;
   image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 #120a14);
 }
 
 .eyebrow-row {
@@ -399,7 +400,8 @@ body {
 
 /* Clearer digits than Pixelify for counters (see game.css). */
 .coin-pill,
-.strip-value {
+.strip-value,
+.pill.mono {
   font-family: 'Jersey 10', 'Pixelify Sans', system-ui, sans-serif;
   font-weight: 400;
   font-size-adjust: 0.56;
@@ -408,29 +410,29 @@ body {
 }
 
 /* =========================================================
-   Obsidian Torchlight & Forged Gold Aesthetic Revamp
+   Dark-Iron, Deep-Plum, Burnished-Brass & Ruby-Crimson Theme
    ========================================================= */
 :root {
-  --stone-abyss: #0b070f;
-  --stone-slab: #1a1222;
-  --stone-alcove: #130c19;
-  --stone-border: #3d2c4a;
-  --bevel-light: #4d3760;
-  --bevel-dark: #0e0914;
-  --parchment: #fff7ed;
-  --parchment-muted: #d6c8de;
-  --gold: #fbbf24;
-  --ember: #fb923c;
-  --crimson: #dc2626;
-  --crimson-hi: #f87171;
-  --crimson-lo: #7f1d1d;
+  --stone-abyss: #120a14;
+  --stone-slab: #1c1222;
+  --stone-alcove: #140c1a;
+  --stone-border: #483359;
+  --bevel-light: #5b436e;
+  --bevel-dark: #100816;
+  --parchment: #fff4d2;
+  --parchment-muted: #cbbad6;
+  --gold: #f0b83d;
+  --ember: #c97e28;
+  --crimson: #8c2233;
+  --crimson-hi: #cf4a50;
+  --crimson-lo: #4a101c;
   color-scheme: dark;
   accent-color: var(--gold);
 }
 
 ::selection {
-  background: rgb(251 191 36 / 0.28);
-  color: #fffbeb;
+  background: rgb(240 184 61 / 0.28);
+  color: #fff4d2;
 }
 
 .splash-shell {
@@ -440,72 +442,94 @@ body {
 }
 
 .splash-card {
-  padding: 8px 10px;
-  gap: 12px;
-  background: #201724;
+  padding: 6px 10px 8px;
+  gap: 11px;
+  background: #1c1222;
   border: 24px solid transparent;
   border-radius: 0;
   border-image: url('./assets/ui/menu_panel_frame.png') 12 fill stretch;
   box-shadow: none;
+  image-rendering: pixelated;
 }
 
 @media (max-width: 480px) {
   .splash-card {
     border-width: 18px;
-    padding: 4px;
+    padding: 4px 6px;
   }
 }
 
 .splash-card .eyebrow-row {
-  gap: 4px;
+  gap: 6px;
   align-items: center;
 }
 
 .splash-card .pill {
-  background: transparent;
-  border: 0;
-  padding: 2px 4px;
-  font-size: 0.9rem;
-  color: var(--parchment-muted);
-}
-
-.splash-card .accent-pill {
-  color: var(--gold);
-}
-
-#splash-date::after {
-  content: '/';
-  margin-inline-start: 8px;
-  color: #5b486b;
+  background: #140c1a;
+  border: 2px solid #120a14;
+  border-radius: 0;
+  padding: 2px 12px;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  color: #f0b83d;
+  box-shadow:
+    inset 0 1px 0 #8a4621,
+    inset 0 -1px 0 #0b0610,
+    0 2px 0 #120a14;
+  text-shadow: 0 2px 0 #120a14;
 }
 
 .hero-crest {
   image-rendering: pixelated;
-  filter: drop-shadow(0 3px 0 #09060d);
+  filter: drop-shadow(0 3px 0 #120a14);
 }
 
 .splash-title {
-  color: #fde68a;
+  color: #ffd966;
   text-shadow:
-    0 3px 0 #78350f,
-    0 5px 0 #0b070f;
+    0 3px 0 #8a4621,
+    0 5px 0 #120a14;
 }
 
 .modifier-banner {
-  background: rgb(11 7 15 / 0.45);
-  border: 0;
-  border-block: 1px solid rgb(251 191 36 / 0.22);
+  background: #2f121e;
+  border: 2px solid #120a14;
   border-radius: 0;
-  padding: 8px 12px;
-  box-shadow: none;
+  padding: 9px 14px;
+  box-shadow:
+    inset 0 2px 0 #8a4621,
+    inset 0 -2px 0 #1a0912,
+    inset 2px 0 0 #571a2b,
+    inset -2px 0 0 #571a2b,
+    0 3px 0 #120a14;
+}
+
+.modifier-label {
+  color: #f0b83d;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 0 #120a14;
+}
+
+.modifier-text {
+  color: #fff4d2;
+  text-shadow: 0 2px 0 #120a14;
+}
+
+.modifier-rule {
+  color: #ffd966;
+  opacity: 1;
 }
 
 .stats-strip {
   gap: 0;
-  background: rgb(11 7 15 / 0.45);
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 4px;
+  background: #140c1a;
+  border: 2px solid #120a14;
+  border-radius: 0;
   padding: 7px 0;
+  box-shadow:
+    inset 2px 2px 0 #0b0610,
+    inset -2px -2px 0 #332240,
+    0 3px 0 #120a14;
 }
 
 .strip-cell {
@@ -517,31 +541,95 @@ body {
 }
 
 .strip-cell + .strip-cell {
-  border-inline-start: 1px solid rgb(255 255 255 / 0.08);
+  border-inline-start: 2px solid #2b1c38;
+}
+
+.strip-label {
+  color: #cbbad6;
+}
+
+.strip-value {
+  color: #fff4d2;
+  text-shadow: 0 2px 0 #120a14;
+}
+
+.play-button {
+  border: 3px solid #120a14;
+  border-radius: 0;
+  background: #8c2233;
+  color: #fff4d2;
+  text-shadow: 0 2px 0 #330b14;
+  box-shadow:
+    inset 0 2px 0 #d95d57,
+    inset 2px 0 0 #b83542,
+    inset -2px -3px 0 #4a101c,
+    0 4px 0 #120a14;
+}
+
+.play-button:hover:not(:disabled) {
+  background: #a62b3d;
+  border-color: #c97e28;
+  box-shadow:
+    inset 0 2px 0 #f0b83d,
+    inset 2px 0 0 #cf4a50,
+    inset -2px -3px 0 #5c1624,
+    0 4px 0 #120a14;
+}
+
+.play-button.is-completed {
+  background: #2b1d36;
+  border-color: #483359;
+  color: #ffd966;
+  text-shadow: 0 2px 0 #120a14;
+  box-shadow:
+    inset 2px 2px 0 #5b436e,
+    inset -2px -3px 0 #160e1f,
+    0 4px 0 #120a14;
+}
+
+.play-button.is-completed:hover:not(:disabled) {
+  background: #382647;
+  border-color: #f0b83d;
 }
 
 .splash-shop-btn {
   white-space: nowrap;
+  background: #2b1d36;
+  border: 3px solid #120a14;
+  border-radius: 0;
+  color: #ffd966;
+  text-shadow: 0 2px 0 #120a14;
+  box-shadow:
+    inset 2px 2px 0 #5b436e,
+    inset -2px -3px 0 #160e1f,
+    0 4px 0 #120a14;
 }
 
 .splash-shop-btn .coin-pill {
-  background: rgb(11 7 15 / 0.55);
-  border: 1px solid rgb(251 191 36 / 0.35);
+  background: #140c1a;
+  border: 2px solid #8a4621;
+  border-radius: 0;
+  color: #ffd966;
+  box-shadow: inset 1px 1px 0 #0b0610;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .splash-shop-btn:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: #251930;
+  background: #382647;
+  border-color: #c97e28;
+  box-shadow:
+    inset 2px 2px 0 #7a5c8f,
+    inset -2px -3px 0 #1c1226,
+    0 4px 0 #120a14;
 }
 
-.play-button:hover:not(:disabled) {
-  background: #dc2626;
-}
-
-.play-button.is-completed:hover:not(:disabled) {
-  border-color: var(--gold);
+.daily-note {
+  background: #140c1a;
+  border: 2px solid #8a4621;
+  border-radius: 0;
+  color: #ffd966;
+  box-shadow: inset 2px 2px 0 #0b0610;
 }
 
 @keyframes torch-flicker {
