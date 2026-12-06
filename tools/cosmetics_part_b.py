@@ -209,7 +209,7 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
     )
 
     idle0 = base
-    idle1 = idle0.copy()
+    idle1 = shift_upper_breath(idle0, anchor_y=16)
 
     # idle_2: dusty-crimson scarf knot flutters 1px left & iron pauldron catches specular
     idle2 = set_pixels(
@@ -223,12 +223,23 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    idle3 = idle2.copy()
-
-    # run_0: lift left boot 1px up at steady height, scarf fluttering
-    run0 = set_pixels(
-        idle2,
+    # idle_3: expressive blink
+    idle3 = set_pixels(
+        idle0,
         [
+            (8, 8, HERO_PAL["m"]),
+            (12, 8, HERO_PAL["m"]),
+            (8, 9, HERO_PAL["b"]),
+            (12, 9, HERO_PAL["b"]),
+        ],
+    )
+
+    # run_0: lift left boot 1px up (showing sole at y=16), right arm forward, scarf fluttering
+    run0 = shift_img(idle2, 0, -1)
+    run0 = set_pixels(
+        run0,
+        [
+            # Left leg lifted: boot visible at y=15, outline at y=16
             (6, 15, HERO_PAL["b"]),
             (7, 15, HERO_PAL["b"]),
             (8, 15, HERO_PAL["u"]),
@@ -236,26 +247,31 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
             (6, 16, HERO_PAL["#"]),
             (7, 16, HERO_PAL["#"]),
             (8, 16, HERO_PAL["#"]),
-            (3, 17, None), (4, 17, None), (5, 17, None),
-            (6, 17, None), (7, 17, None), (8, 17, None),
+            (9, 16, None),
+            (4, 16, None),
+            # Right arm swings forward
+            (16, 14, HERO_PAL["s"]),
+            (16, 15, HERO_PAL["#"]),
         ],
     )
 
-    run1 = idle0.copy()
+    run1 = shift_upper_breath(idle0, anchor_y=16)
 
-    # run_2: lift right boot 1px up at steady height, scarf trailing
+    # run_2: lift right boot 1px up, left pauldron swings slightly down
+    run2 = shift_img(idle0, 0, -1)
     run2 = set_pixels(
-        idle0,
+        run2,
         [
             (11, 15, HERO_PAL["u"]),
             (12, 15, HERO_PAL["b"]),
             (13, 15, HERO_PAL["b"]),
+            (10, 16, None),
             (11, 16, HERO_PAL["#"]),
             (12, 16, HERO_PAL["#"]),
             (13, 16, HERO_PAL["#"]),
             (14, 16, HERO_PAL["#"]),
-            (11, 17, None), (12, 17, None), (13, 17, None),
-            (14, 17, None), (15, 17, None), (16, 17, None),
+            (15, 16, None),
+            # Scarf streams back left
             (2, 11, HERO_PAL["#"]),
             (3, 11, HERO_PAL["r"]),
             (2, 12, HERO_PAL["#"]),
@@ -265,10 +281,16 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
 
     run3 = idle0.copy()
 
-    dash0 = add_rim_highlight(shift_img(idle2, 1, 0), HERO_PAL["C"], HERO_PAL["h"])
-    dash1 = add_rim_highlight(idle0, HERO_PAL["h"], HERO_PAL["T"])
-    charge0 = add_rim_highlight(idle0, HERO_PAL["C"], HERO_PAL["h"])
-    charge1 = add_rim_highlight(idle2, HERO_PAL["h"], HERO_PAL["C"])
+    dash0 = shift_upper_breath(
+        add_rim_highlight(shift_img(idle2, 1, 0), HERO_PAL["C"], HERO_PAL["h"]),
+        anchor_y=16,
+    )
+    dash1 = add_rim_highlight(shift_img(idle0, 0, -1), HERO_PAL["h"], HERO_PAL["T"])
+    charge0 = shift_upper_breath(
+        add_rim_highlight(idle0, HERO_PAL["C"], HERO_PAL["h"]),
+        anchor_y=16,
+    )
+    charge1 = add_rim_highlight(shift_img(idle2, 0, -1), HERO_PAL["h"], HERO_PAL["C"])
 
     return {
         "idle_0": idle0,
@@ -363,7 +385,7 @@ def _build_yeti_frames() -> dict[str, Image.Image]:
     )
 
     idle0 = base
-    idle1 = idle0.copy()
+    idle1 = shift_upper_breath(idle0, anchor_y=17)
 
     # idle_2: eye flare + shaggy chest/shoulder puff
     idle2 = set_pixels(
@@ -378,54 +400,85 @@ def _build_yeti_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    idle3 = idle2.copy()
-
-    # run_0: left stomp lifted at steady height, left arm tucked, right shaggy arm reaching!
-    run0 = set_pixels(
+    # idle_3: heavy frost blink
+    idle3 = set_pixels(
         idle0,
         [
-            (4, 16, YETI_PAL["C"]),
-            (5, 16, YETI_PAL["f"]),
+            (8, 8, YETI_PAL["s"]),
+            (12, 8, YETI_PAL["s"]),
+            (8, 9, YETI_PAL["S"]),
+            (12, 9, YETI_PAL["S"]),
+        ],
+    )
+
+    # run_0: left stomp lifted, left arm tucked back, right shaggy arm reaching up/forward!
+    run0 = shift_img(idle0, 0, -1)
+    run0 = set_pixels(
+        run0,
+        [
+            # Left leg lifted cleanly
+            (4, 16, YETI_PAL["#"]),
+            (5, 16, YETI_PAL["C"]),
             (6, 16, YETI_PAL["f"]),
+            (7, 16, YETI_PAL["#"]),
             (3, 17, None),
             (4, 17, YETI_PAL["#"]),
             (5, 17, YETI_PAL["#"]),
             (6, 17, YETI_PAL["#"]),
             (7, 17, None),
-            (4, 18, None), (5, 18, None), (6, 18, None),
-            (1, 13, None), (2, 13, YETI_PAL["#"]),
-            (2, 14, YETI_PAL["#"]), (3, 14, None),
-            (17, 13, YETI_PAL["f"]), (18, 13, YETI_PAL["#"]),
-            (17, 14, YETI_PAL["s"]), (18, 14, YETI_PAL["#"]),
+            # Left arm tucked back (higher)
+            (1, 13, None),
+            (2, 13, YETI_PAL["#"]),
+            (2, 14, YETI_PAL["#"]),
+            (3, 14, None),
+            # Right arm reaches outward/down
+            (17, 12, YETI_PAL["f"]),
+            (18, 12, YETI_PAL["#"]),
+            (17, 13, YETI_PAL["s"]),
+            (18, 13, YETI_PAL["#"]),
+            (17, 14, YETI_PAL["#"]),
+            (18, 14, None),
         ],
     )
 
-    run1 = idle0.copy()
+    run1 = shift_upper_breath(idle0, anchor_y=17)
 
-    # run_2: right stomp lifted at steady height, left shaggy arm swings wide forward!
+    # run_2: right stomp lifted, left shaggy arm swings wide forward!
+    run2 = shift_img(idle2, 0, -1)
     run2 = set_pixels(
-        idle2,
+        run2,
         [
+            # Right leg lifted cleanly
+            (12, 16, YETI_PAL["#"]),
             (13, 16, YETI_PAL["f"]),
-            (14, 16, YETI_PAL["s"]),
-            (15, 16, YETI_PAL["S"]),
+            (14, 16, YETI_PAL["S"]),
+            (15, 16, YETI_PAL["#"]),
             (12, 17, None),
             (13, 17, YETI_PAL["#"]),
             (14, 17, YETI_PAL["#"]),
             (15, 17, YETI_PAL["#"]),
             (16, 17, None),
-            (13, 18, None), (14, 18, None), (15, 18, None),
-            (0, 12, YETI_PAL["#"]), (1, 12, YETI_PAL["w"]),
-            (0, 13, YETI_PAL["#"]), (1, 13, YETI_PAL["f"]),
+            # Left arm swings wide forward
+            (0, 12, YETI_PAL["#"]),
+            (1, 12, YETI_PAL["w"]),
+            (0, 13, YETI_PAL["#"]),
+            (1, 13, YETI_PAL["f"]),
         ],
     )
 
     run3 = idle0.copy()
 
-    dash0 = add_rim_highlight(shift_img(idle2, 1, 0), YETI_PAL["s"], YETI_PAL["S"])
-    dash1 = add_rim_highlight(idle0, YETI_PAL["s"], YETI_PAL["S"])
-    charge0 = add_rim_highlight(idle0, YETI_PAL["s"], YETI_PAL["S"])
-    charge1 = add_rim_highlight(idle2, YETI_PAL["f"], YETI_PAL["s"])
+    # Keep crisp #1c1221 inner creases; tint only upper/leading outline with glacier-ice rim
+    dash0 = shift_upper_breath(
+        add_rim_highlight(shift_img(idle2, 1, 0), YETI_PAL["s"], YETI_PAL["S"]),
+        anchor_y=17,
+    )
+    dash1 = add_rim_highlight(shift_img(idle0, 0, -1), YETI_PAL["s"], YETI_PAL["S"])
+    charge0 = shift_upper_breath(
+        add_rim_highlight(idle0, YETI_PAL["s"], YETI_PAL["S"]),
+        anchor_y=17,
+    )
+    charge1 = add_rim_highlight(shift_img(idle2, 0, -1), YETI_PAL["f"], YETI_PAL["s"])
 
     return {
         "idle_0": idle0,
@@ -527,7 +580,7 @@ def _build_gold_frames() -> dict[str, Image.Image]:
     )
 
     idle0 = base
-    idle1 = idle0.copy()
+    idle1 = shift_upper_breath(idle0, anchor_y=17)
 
     # idle_2: specular sweep on helm & pauldron + trailing cape billow right 1px
     idle2 = set_pixels(
@@ -545,27 +598,35 @@ def _build_gold_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    idle3 = idle2.copy()
-
-    # run_0: lift left sabaton cleanly at steady height
-    run0 = set_pixels(
-        idle2,
+    # idle_3: visor shadow pulse
+    idle3 = set_pixels(
+        idle0,
         [
-            (6, 16, GOLD_PAL["g"]),
-            (7, 16, GOLD_PAL["G"]),
-            (5, 17, None),
-            (6, 17, GOLD_PAL["#"]),
-            (7, 17, GOLD_PAL["#"]),
-            (8, 17, None),
-            (6, 18, None), (7, 18, None),
+            (8, 8, GOLD_PAL["k"]),
+            (12, 8, GOLD_PAL["k"]),
         ],
     )
 
-    run1 = idle0.copy()
+    # run_0: lift left sabaton cleanly
+    run0 = shift_img(idle2, 0, -1)
+    run0 = set_pixels(
+        run0,
+        [
+            (6, 16, GOLD_PAL["g"]),
+            (7, 16, GOLD_PAL["G"]),
+            (6, 17, GOLD_PAL["#"]),
+            (7, 17, GOLD_PAL["#"]),
+            (8, 17, None),
+            (5, 17, None),
+        ],
+    )
 
-    # run_2: lift right sabaton cleanly at steady height
+    run1 = shift_upper_breath(idle0, anchor_y=17)
+
+    # run_2: lift right sabaton cleanly
+    run2 = shift_img(idle0, 0, -1)
     run2 = set_pixels(
-        idle0,
+        run2,
         [
             (12, 16, GOLD_PAL["G"]),
             (13, 16, GOLD_PAL["o"]),
@@ -573,16 +634,21 @@ def _build_gold_frames() -> dict[str, Image.Image]:
             (12, 17, GOLD_PAL["#"]),
             (13, 17, GOLD_PAL["#"]),
             (14, 17, None),
-            (12, 18, None), (13, 18, None),
         ],
     )
 
     run3 = idle0.copy()
 
-    dash0 = add_rim_highlight(shift_img(idle2, 1, 0), GOLD_PAL["C"], GOLD_PAL["g"])
-    dash1 = add_rim_highlight(idle0, GOLD_PAL["y"], GOLD_PAL["G"])
-    charge0 = add_rim_highlight(idle0, GOLD_PAL["C"], GOLD_PAL["y"])
-    charge1 = add_rim_highlight(idle2, GOLD_PAL["y"], GOLD_PAL["C"])
+    dash0 = shift_upper_breath(
+        add_rim_highlight(shift_img(idle2, 1, 0), GOLD_PAL["C"], GOLD_PAL["g"]),
+        anchor_y=17,
+    )
+    dash1 = add_rim_highlight(shift_img(idle0, 0, -1), GOLD_PAL["y"], GOLD_PAL["G"])
+    charge0 = shift_upper_breath(
+        add_rim_highlight(idle0, GOLD_PAL["C"], GOLD_PAL["y"]),
+        anchor_y=17,
+    )
+    charge1 = add_rim_highlight(shift_img(idle2, 0, -1), GOLD_PAL["y"], GOLD_PAL["C"])
 
     return {
         "idle_0": idle0,
@@ -707,7 +773,7 @@ def _build_skeleton_frames() -> dict[str, Image.Image]:
     )
 
     idle0 = base
-    idle1 = idle0.copy()
+    idle1 = shift_upper_breath(idle0, anchor_y=17)
 
     idle2 = set_pixels(
         idle0,
@@ -719,32 +785,48 @@ def _build_skeleton_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    idle3 = idle2.copy()
-
-    run0 = set_pixels(
-        idle2,
+    idle3 = set_pixels(
+        idle0,
         [
-            (6, 16, SKEL_PAL["#"]), (7, 16, SKEL_PAL["#"]), (8, 16, SKEL_PAL["#"]), (9, 16, None),
-            (6, 17, None), (7, 17, None), (8, 17, None),
+            (8, 9, SKEL_PAL["k"]),
+            (12, 9, SKEL_PAL["k"]),
         ],
     )
 
-    run1 = idle0.copy()
-
-    run2 = set_pixels(
-        idle0,
+    run0 = shift_img(idle2, 0, -1)
+    run0 = set_pixels(
+        run0,
         [
-            (10, 16, None), (11, 16, SKEL_PAL["#"]), (12, 16, SKEL_PAL["#"]), (13, 16, SKEL_PAL["#"]),
-            (11, 17, None), (12, 17, None), (13, 17, None),
+            (6, 16, SKEL_PAL["#"]), (7, 16, SKEL_PAL["b"]), (8, 16, SKEL_PAL["l"]),
+            (6, 17, SKEL_PAL["#"]), (7, 17, SKEL_PAL["#"]), (8, 17, SKEL_PAL["#"]),
+            (9, 17, None),
+        ],
+    )
+
+    run1 = shift_upper_breath(idle0, anchor_y=17)
+
+    run2 = shift_img(idle0, 0, -1)
+    run2 = set_pixels(
+        run2,
+        [
+            (11, 16, SKEL_PAL["l"]), (12, 16, SKEL_PAL["L"]), (13, 16, SKEL_PAL["#"]),
+            (10, 17, None),
+            (11, 17, SKEL_PAL["#"]), (12, 17, SKEL_PAL["#"]), (13, 17, SKEL_PAL["#"]),
         ],
     )
 
     run3 = idle0.copy()
 
-    dash0 = add_rim_highlight(shift_img(idle2, 1, 0), SKEL_PAL["C"], SKEL_PAL["p"])
-    dash1 = add_rim_highlight(idle0, SKEL_PAL["e"], SKEL_PAL["P"])
-    charge0 = add_rim_highlight(idle0, SKEL_PAL["C"], SKEL_PAL["p"])
-    charge1 = add_rim_highlight(idle2, SKEL_PAL["E"], SKEL_PAL["l"])
+    dash0 = shift_upper_breath(
+        add_rim_highlight(shift_img(idle2, 1, 0), SKEL_PAL["C"], SKEL_PAL["p"]),
+        anchor_y=17,
+    )
+    dash1 = add_rim_highlight(shift_img(idle0, 0, -1), SKEL_PAL["e"], SKEL_PAL["P"])
+    charge0 = shift_upper_breath(
+        add_rim_highlight(idle0, SKEL_PAL["C"], SKEL_PAL["p"]),
+        anchor_y=17,
+    )
+    charge1 = add_rim_highlight(shift_img(idle2, 0, -1), SKEL_PAL["E"], SKEL_PAL["l"])
 
     return {
         "idle_0": idle0,
@@ -883,28 +965,28 @@ def _build_phantom_frames() -> dict[str, Image.Image]:
             (5, 15, PHANTOM_PAL["d"]),
         ],
     )
-    dash1 = add_rim_highlight(wisp_d, PHANTOM_PAL["g"], PHANTOM_PAL["t"])
+    dash1 = add_rim_highlight(shift_img(wisp_d, 0, -1), PHANTOM_PAL["g"], PHANTOM_PAL["t"])
     dash1 = set_pixels(
         dash1,
         [
-            (1, 12, PHANTOM_PAL["t"]),
-            (2, 15, PHANTOM_PAL["d"]),
-            (1, 16, PHANTOM_PAL["d"]),
+            (1, 11, PHANTOM_PAL["t"]),
+            (2, 14, PHANTOM_PAL["d"]),
+            (1, 15, PHANTOM_PAL["d"]),
         ],
     )
 
-    # Keep luminous eyes & steady hover height during charge_0 & charge_1!
-    charge0 = add_rim_highlight(wisp_a, PHANTOM_PAL["g"], PHANTOM_PAL["t"])
-    charge1 = add_rim_highlight(wisp_b, PHANTOM_PAL["m"], PHANTOM_PAL["g"])
+    # Keep luminous eyes active during charge_0 & charge_1!
+    charge0 = add_rim_highlight(shift_img(wisp_a, 0, 1), PHANTOM_PAL["g"], PHANTOM_PAL["t"])
+    charge1 = add_rim_highlight(shift_img(wisp_b, 0, -1), PHANTOM_PAL["m"], PHANTOM_PAL["g"])
 
     return {
         "idle_0": wisp_a,
-        "idle_1": wisp_a.copy(),
+        "idle_1": shift_img(wisp_b, 0, 1),
         "idle_2": wisp_b,
-        "idle_3": wisp_b.copy(),
-        "run_0": wisp_b.copy(),
-        "run_1": wisp_a.copy(),
-        "run_2": wisp_d,
+        "idle_3": wisp_c,
+        "run_0": shift_img(wisp_b, 0, -1),
+        "run_1": shift_img(wisp_a, 0, 1),
+        "run_2": shift_img(wisp_d, 0, -1),
         "run_3": wisp_a.copy(),
         "dash_0": dash0,
         "dash_1": dash1,
