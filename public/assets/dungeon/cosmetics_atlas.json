@@ -3043,7 +3043,7 @@
   },
   "meta": {
     "app": "dungeonle-cosmetics-builder",
-    "version": "1.0",
+    "version": "1.1",
     "image": "cosmetics_atlas.png",
     "format": "RGBA8888",
     "size": {
