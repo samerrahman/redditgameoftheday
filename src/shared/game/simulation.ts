@@ -1272,7 +1272,7 @@ export class GameSimulation {
           : 1;
     const targetVx = input.moveX * PLAYER_SPEED * moveSpeedMult;
     const targetVy = input.moveY * PLAYER_SPEED * moveSpeedMult;
-    const accelRate = (input.moveX !== 0 || input.moveY !== 0 ? 18 : 16) * s.modifier.frictionMult;
+    const accelRate = (input.moveX !== 0 || input.moveY !== 0 ? 13 : 11) * s.modifier.frictionMult;
     const blend = 1 - Math.exp(-accelRate * dt);
     p.vx += (targetVx - p.vx) * blend;
     p.vy += (targetVy - p.vy) * blend;

@@ -2904,4 +2904,41 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
     stepFrames(sim, 30, () => idleInput());
     assert.equal(sim.state.firePatches.length, 1, 'Scatter Staff should spawn only 1 Ember Wake per shot');
   });
+
+  void it('ships native 32x32 bosses_atlas frames at 1:1 PIXEL_SCALE and enables Isaac-style pixel snapping', () => {
+    const bossesJson = JSON.parse(
+      readFileSync(new URL('../../public/assets/dungeon/bosses_atlas.json', import.meta.url), 'utf8'),
+    ) as { frames: Record<string, { frame: { w: number; h: number } }> };
+    const bossSkins = [
+      'slime',
+      'mimic',
+      'mage',
+      'myconid',
+      'archer',
+      'imp',
+      'warden',
+      'brute',
+      'golem',
+      'shade',
+      'yeti',
+      'sapper',
+      'tank',
+      'bull',
+    ];
+    for (const skin of bossSkins) {
+      for (const anim of ['idle', 'run', 'attack']) {
+        for (let i = 0; i < 4; i += 1) {
+          const key = `boss_${skin}_${anim}_${i}`;
+          const meta = bossesJson.frames[key];
+          assert.ok(meta, `missing ${key} in bosses_atlas.json`);
+          assert.equal(meta.frame.w, 32, `${key} width must be 32`);
+          assert.equal(meta.frame.h, 32, `${key} height must be 32`);
+        }
+      }
+    }
+
+    const sceneSrc = readFileSync(new URL('../client/scenes/DungeonScene.ts', import.meta.url), 'utf8');
+    assert.ok(sceneSrc.includes('private pixelSnapMode = true;'), 'pixelSnapMode must default ON');
+    assert.equal(sceneSrc.includes('PIXEL_SCALE * 1.75'), false, 'bosses must use native 32x32 art instead of mixel 1.75x scaling');
+  });
 });

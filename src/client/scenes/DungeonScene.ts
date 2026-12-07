@@ -315,7 +315,7 @@ export class DungeonScene extends Phaser.Scene {
   private lastShakeLevel = 0;
   private visualFpsCap: number | null = null;
   private visualRenderAccum = 0;
-  private pixelSnapMode = false;
+  private pixelSnapMode = true;
 
   constructor(bridge: SceneBridge) {
     super('DungeonScene');
@@ -349,6 +349,11 @@ export class DungeonScene extends Phaser.Scene {
       'monsters',
       './assets/dungeon/monsters_atlas.png',
       './assets/dungeon/monsters_atlas.json',
+    );
+    this.load.atlas(
+      'bosses',
+      './assets/dungeon/bosses_atlas.png',
+      './assets/dungeon/bosses_atlas.json',
     );
     this.load.atlas(
       'monsters_themed',
@@ -590,6 +595,7 @@ export class DungeonScene extends Phaser.Scene {
         | 'dungeon'
         | 'monsters'
         | 'monsters_themed'
+        | 'bosses'
         | 'fx'
         | 'cosmetics'
         | 'ski'
@@ -664,6 +670,29 @@ export class DungeonScene extends Phaser.Scene {
         -1,
         'monsters',
       );
+      if (skin !== 'boss') {
+        define(
+          `boss_${skin}_idle`,
+          [0, 1, 2, 3].map((i) => `boss_${skin}_idle_${i}`),
+          rates.idle,
+          -1,
+          'bosses',
+        );
+        define(
+          `boss_${skin}_run`,
+          [0, 1, 2, 3].map((i) => `boss_${skin}_run_${i}`),
+          rates.run,
+          -1,
+          'bosses',
+        );
+        define(
+          `boss_${skin}_attack`,
+          [0, 1, 2, 3].map((i) => `boss_${skin}_attack_${i}`),
+          rates.attack,
+          -1,
+          'bosses',
+        );
+      }
     }
 
     define('monster_mimic_wake', [0, 1, 2, 3].map((i) => `mimic_wake_${i}`), 8, 0, 'monsters');
@@ -2348,7 +2377,7 @@ export class DungeonScene extends Phaser.Scene {
       const alpha = Math.max(0, img.ttl / img.maxTtl) * 0.48;
       spr
         .setTexture(heroAsset.texture, `${heroAsset.prefix}_dash_0`)
-        .setPosition(img.x, img.y)
+        .setPosition(this.posPx(img.x), this.posPx(img.y))
         .setDepth(yDepth(img.y + 16) - 0.05)
         .setFlipX(facingLeft)
         .setTint(hexNum(img.color))
@@ -2728,6 +2757,7 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private useThemedMobSprite(enemy: EnemyEntity, themeKey: ThemeKey | undefined): boolean {
+    if (enemy.archetype === 'boss') return false;
     return Boolean(
       themeKey &&
         !enemy.mimic &&
@@ -2831,10 +2861,14 @@ export class DungeonScene extends Phaser.Scene {
     enemy: EnemyEntity,
     themeKey: ThemeKey | undefined,
   ): {
-    texture: 'monsters' | 'monsters_themed' | 'fx' | ThemeKey;
+    texture: 'monsters' | 'monsters_themed' | 'bosses' | 'fx' | ThemeKey;
     frame: string;
   } {
     if (enemy.dormant) return { texture: 'fx', frame: 'chest_closed' };
+    if (enemy.archetype === 'boss') {
+      const bossSkin = this.getEnemySkin(enemy);
+      return { texture: 'bosses', frame: `boss_${bossSkin}_idle_0` };
+    }
     if (this.useThemedMobSprite(enemy, themeKey) && themeKey) {
       return { texture: themeKey, frame: `${THEME_ROLE_FOR[enemy.archetype]}_idle_0` };
     }
@@ -2850,17 +2884,24 @@ export class DungeonScene extends Phaser.Scene {
     return { texture: 'monsters', frame: `${skin}_idle_0` };
   }
 
-  private getEnemyScale(enemy: EnemyEntity): number {
-    if (enemy.archetype !== 'boss') return PIXEL_SCALE;
-    const base = enemy.bossBase ?? 'shooter';
-    if (base === 'elite_charger') return PIXEL_SCALE * 1.35;
-    if (base === 'charger' || base === 'yeti' || base === 'mortar_tank' || base === 'stampede') {
-      return PIXEL_SCALE * 1.5;
-    }
-    return PIXEL_SCALE * 1.75;
+  private getEnemyScale(_enemy: EnemyEntity): number {
+    return PIXEL_SCALE;
   }
 
   private pickEnemyAnim(enemy: EnemyEntity, themeKey?: ThemeKey): string {
+    if (enemy.archetype === 'boss') {
+      const bossSkin = this.getEnemySkin(enemy);
+      const base = `boss_${bossSkin}`;
+      if (enemy.attackKind === 'boss_leap') {
+        if (enemy.state === 'telegraph') return `${base}_run`;
+        if (enemy.state === 'attack') {
+          const u = 1 - Math.max(0, enemy.stateTimer) / Math.max(0.01, enemy.leapDuration);
+          return u < 0.55 ? `${base}_run` : `${base}_attack`;
+        }
+      }
+      if (enemy.state === 'telegraph' || enemy.state === 'attack') return `${base}_attack`;
+      return enemy.state === 'chase' ? `${base}_run` : `${base}_idle`;
+    }
     if (this.useThemedMobSprite(enemy, themeKey) && themeKey) {
       const base = `${themeKey}_${THEME_ROLE_FOR[enemy.archetype]}`;
       if (enemy.state === 'telegraph' || enemy.state === 'attack') return `${base}_attack`;
@@ -3108,8 +3149,10 @@ export class DungeonScene extends Phaser.Scene {
       const walkAngle = this.heroTransitionPos.angle;
       const facingLeft = walkAngle > Math.PI * 0.55 || walkAngle < -Math.PI * 0.55;
       const heroDepth = yDepth(py + 16);
+      const tpx = this.posPx(px);
+      const tpy = this.posPx(py);
       this.heroSprite
-        .setPosition(px, py)
+        .setPosition(tpx, tpy)
         .setDepth(heroDepth)
         .setRotation(0)
         .setScale(PIXEL_SCALE, PIXEL_SCALE)
@@ -3121,7 +3164,7 @@ export class DungeonScene extends Phaser.Scene {
         const bob = heroFrameBobPx(this.heroSprite.frame?.name ?? '') * PIXEL_SCALE;
         this.hatSprite
           .setVisible(true)
-          .setPosition(px, py + bob)
+          .setPosition(tpx, this.posPx(py + bob))
           .setDepth(heroDepth + 0.02)
           .setRotation(0)
           .setScale(PIXEL_SCALE, PIXEL_SCALE)
@@ -3132,36 +3175,39 @@ export class DungeonScene extends Phaser.Scene {
       }
       if (dualWield && this.offhandWeaponSprite) {
         const walkSway = !this.prefersReducedMotion() ? Math.sin(this.fxClock * 11) * 2.5 : 0;
-        const stance = this.computeTwinDaggerStance(px, py, walkAngle, heroDepth, walkSway);
+        const stance = this.computeTwinDaggerStance(tpx, tpy, walkAngle, heroDepth, walkSway);
         const frame = getWeapon(p.weaponId).sprite;
         this.weaponSprite
-          .setPosition(stance.main.x, stance.main.y)
+          .setPosition(this.posPx(stance.main.x), this.posPx(stance.main.y))
           .setDepth(stance.main.depth)
-          .setScale(stance.main.scale)
+          .setScale(this.pixelSnapMode ? PIXEL_SCALE : stance.main.scale)
           .setFlipX(false)
           .setAlpha(1)
           .clearTint()
           .setFrame(frame)
-          .setRotation(stance.main.rot);
+          .setRotation(this.rotStep(stance.main.rot));
         this.offhandWeaponSprite
-          .setPosition(stance.offhand.x, stance.offhand.y)
+          .setPosition(this.posPx(stance.offhand.x), this.posPx(stance.offhand.y))
           .setDepth(stance.offhand.depth)
-          .setScale(stance.offhand.scale)
+          .setScale(this.pixelSnapMode ? PIXEL_SCALE : stance.offhand.scale)
           .setFlipX(true)
           .setAlpha(1)
           .clearTint()
           .setFrame(frame)
-          .setRotation(stance.offhand.rot);
+          .setRotation(this.rotStep(stance.offhand.rot));
       } else {
         this.weaponSprite
-          .setPosition(px + Math.cos(walkAngle) * 20, py + Math.sin(walkAngle) * 20 + 3)
+          .setPosition(
+            this.posPx(tpx + Math.cos(walkAngle) * 20),
+            this.posPx(tpy + Math.sin(walkAngle) * 20 + 3),
+          )
           .setDepth(Math.sin(walkAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
-          .setScale(2.75)
+          .setScale(this.pixelSnapMode ? PIXEL_SCALE : 2.75)
           .setFlipX(false)
           .setAlpha(1)
           .clearTint()
           .setFrame(getWeapon(p.weaponId).sprite)
-          .setRotation(walkAngle + Math.PI / 2);
+          .setRotation(this.rotStep(walkAngle + Math.PI / 2));
       }
       return;
     }
