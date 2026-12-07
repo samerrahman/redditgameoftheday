@@ -313,10 +313,30 @@ export class DungeonScene extends Phaser.Scene {
 
   private accumulator = 0;
   private lastShakeLevel = 0;
+  private visualFpsCap: number | null = null;
+  private visualRenderAccum = 0;
+  private pixelSnapMode = false;
 
   constructor(bridge: SceneBridge) {
     super('DungeonScene');
     this.bridge = bridge;
+  }
+
+  public setVisualFpsCap(fps: number | null): void {
+    this.visualFpsCap = fps && fps > 0 ? fps : null;
+    this.visualRenderAccum = 0;
+  }
+
+  public setPixelSnapMode(enabled: boolean): void {
+    this.pixelSnapMode = enabled;
+  }
+
+  private posPx(value: number): number {
+    return this.pixelSnapMode ? snapPx(value) : value;
+  }
+
+  private rotStep(angle: number): number {
+    return this.pixelSnapMode ? Math.round(angle / (Math.PI / 8)) * (Math.PI / 8) : angle;
   }
 
   public preload(): void {
@@ -544,6 +564,19 @@ export class DungeonScene extends Phaser.Scene {
     this.readyFlashTimer = Math.max(0, this.readyFlashTimer - dt);
 
     this.bridge.onAudioSync(sim.state);
+
+    const liveVisual = sim.state.phase === 'playing' || sim.state.phase === 'dying';
+    if (this.visualFpsCap && liveVisual) {
+      this.visualRenderAccum += dt;
+      const interval = 1 / this.visualFpsCap;
+      if (this.visualRenderAccum < interval) return;
+      const renderDt = Math.min(interval * 2, this.visualRenderAccum);
+      this.visualRenderAccum %= interval;
+      this.renderFrame(sim.state, renderDt);
+      return;
+    }
+
+    this.visualRenderAccum = 0;
     this.renderFrame(sim.state, dt);
   }
 
@@ -1939,7 +1972,7 @@ export class DungeonScene extends Phaser.Scene {
 
       const bob = Math.round(Math.sin(state.elapsedTime * 8 + coin.id)) * PIXEL_SCALE;
       drawPixelShadow(shadowG, coin.x, coin.y + 12, 9, 3, 0.34);
-      spr.setPosition(coin.x, coin.y - 3 + bob).setDepth(yDepth(coin.y + 10));
+      spr.setPosition(this.posPx(coin.x), this.posPx(coin.y - 3 + bob)).setDepth(yDepth(coin.y + 10));
     }
 
     for (const [id, spr] of this.coinSprites.entries()) {
@@ -1964,7 +1997,7 @@ export class DungeonScene extends Phaser.Scene {
 
       const bob = Math.round(Math.sin(state.elapsedTime * 6 + gem.id)) * PIXEL_SCALE;
       drawPixelShadow(shadowG, gem.x, gem.y + 12, 9, 3, 0.36);
-      spr.setPosition(gem.x, gem.y - 3 + bob).setDepth(yDepth(gem.y + 10));
+      spr.setPosition(this.posPx(gem.x), this.posPx(gem.y - 3 + bob)).setDepth(yDepth(gem.y + 10));
     }
 
     for (const [id, spr] of this.gemSprites.entries()) {
@@ -1989,7 +2022,7 @@ export class DungeonScene extends Phaser.Scene {
 
       const bob = Math.round(Math.sin(state.elapsedTime * 5 + heart.id)) * PIXEL_SCALE;
       drawPixelShadow(shadowG, heart.x, heart.y + 9, 6, 3, 0.34);
-      spr.setPosition(heart.x, heart.y - 3 + bob).setDepth(yDepth(heart.y + 10));
+      spr.setPosition(this.posPx(heart.x), this.posPx(heart.y - 3 + bob)).setDepth(yDepth(heart.y + 10));
     }
 
     for (const [id, spr] of this.heartSprites.entries()) {
@@ -2248,9 +2281,9 @@ export class DungeonScene extends Phaser.Scene {
       const vx = lob.tx - lob.sx;
       const vy = lob.ty - lob.sy - lob.peak * 4 * (1 - 2 * u);
       spr
-        .setPosition(gx, gy - lift)
-        .setScale(PIXEL_SCALE * (1 + 0.25 * (lift / Math.max(1, lob.peak))))
-        .setRotation(lob.kind === 'shell' ? Math.atan2(vy, vx) : 0)
+        .setPosition(this.posPx(gx), this.posPx(gy - lift))
+        .setScale(this.pixelSnapMode ? PIXEL_SCALE : PIXEL_SCALE * (1 + 0.25 * (lift / Math.max(1, lob.peak))))
+        .setRotation(lob.kind === 'shell' ? this.rotStep(Math.atan2(vy, vx)) : 0)
         .setVisible(true);
     }
     for (const [id, spr] of this.lobSprites.entries()) {
@@ -2452,11 +2485,16 @@ export class DungeonScene extends Phaser.Scene {
 
       const bobY =
         enemy.archetype === 'shade' ? Math.sin(state.elapsedTime * 6 + enemy.id) * 3 : 0;
+      const ex = this.posPx(enemy.x + (this.pixelSnapMode ? 0 : pose.ox));
+      const ey = this.posPx(enemy.y - enemy.leapZ + crouchY + bobY + (this.pixelSnapMode ? 0 : pose.oy));
       spr
         .setDepth(isBossLeapAir ? 18 : yDepth(enemy.y + enemy.radius * 0.75))
-        .setPosition(enemy.x + pose.ox, enemy.y - enemy.leapZ + crouchY + bobY + pose.oy)
-        .setScale(scaleX * pose.sx, scaleY * pose.sy)
-        .setRotation(pose.rot)
+        .setPosition(ex, ey)
+        .setScale(
+          this.pixelSnapMode ? scale : scaleX * pose.sx,
+          this.pixelSnapMode ? scale : scaleY * pose.sy,
+        )
+        .setRotation(this.pixelSnapMode ? 0 : pose.rot)
         .setAlpha(alpha)
         .setFlipX(state.player.x < enemy.x);
 
@@ -3162,7 +3200,7 @@ export class DungeonScene extends Phaser.Scene {
     let drawPy = p.y;
     let scaleX = PIXEL_SCALE;
     let scaleY = PIXEL_SCALE;
-    if (!this.prefersReducedMotion()) {
+    if (!this.prefersReducedMotion() && !this.pixelSnapMode) {
       if (p.attackAnimTimer > 0) {
         const punch = Math.sin(Math.min(1, swingT * 1.35) * Math.PI);
         drawPx += Math.cos(p.attackAngle) * 5 * punch;
@@ -3176,6 +3214,8 @@ export class DungeonScene extends Phaser.Scene {
         scaleY = PIXEL_SCALE - 0.08;
       }
     }
+    drawPx = this.posPx(drawPx);
+    drawPy = this.posPx(drawPy);
 
     const moving = Math.hypot(p.vx, p.vy) > 25;
     const animSuffix = p.attackAnimTimer > 0 ? 'dash' : moving ? 'run' : 'idle';
@@ -3301,22 +3341,22 @@ export class DungeonScene extends Phaser.Scene {
       }
 
       this.weaponSprite
-        .setPosition(mainPose.x, mainPose.y)
+        .setPosition(this.posPx(mainPose.x), this.posPx(mainPose.y))
         .setDepth(mainPose.depth)
-        .setScale(mainPose.scale)
+        .setScale(this.pixelSnapMode ? PIXEL_SCALE : mainPose.scale)
         .setFlipX(false)
         .setAlpha(1)
         .setFrame(weaponDef.sprite)
-        .setRotation(mainPose.rot);
+        .setRotation(this.rotStep(mainPose.rot));
 
       this.offhandWeaponSprite
-        .setPosition(offPose.x, offPose.y)
+        .setPosition(this.posPx(offPose.x), this.posPx(offPose.y))
         .setDepth(offPose.depth)
-        .setScale(offPose.scale)
+        .setScale(this.pixelSnapMode ? PIXEL_SCALE : offPose.scale)
         .setFlipX(true)
         .setAlpha(1)
         .setFrame(weaponDef.sprite)
-        .setRotation(offPose.rot);
+        .setRotation(this.rotStep(offPose.rot));
 
       if (p.attackAnimTimer > 0 && swingT < 0.35) {
         this.weaponSprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
@@ -3365,15 +3405,15 @@ export class DungeonScene extends Phaser.Scene {
     const handAngle = baseAngle + swingOffset;
     this.weaponSprite
       .setPosition(
-        drawPx + Math.cos(handAngle) * handDist,
-        drawPy + Math.sin(handAngle) * handDist + 3,
+        this.posPx(drawPx + Math.cos(handAngle) * handDist),
+        this.posPx(drawPy + Math.sin(handAngle) * handDist + 3),
       )
       .setDepth(Math.sin(handAngle) < -0.55 ? heroDepth - 0.02 : heroDepth + 0.04)
-      .setScale(weaponScale)
+      .setScale(this.pixelSnapMode ? PIXEL_SCALE : weaponScale)
       .setFlipX(false)
       .setAlpha(1)
       .setFrame(weaponDef.sprite)
-      .setRotation(handAngle + Math.PI / 2);
+      .setRotation(this.rotStep(handAngle + Math.PI / 2));
 
     if (p.attackAnimTimer > 0 && swingT < 0.35) {
       this.weaponSprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
@@ -3475,8 +3515,8 @@ export class DungeonScene extends Phaser.Scene {
       }
       drawPixelShadow(shadowG, proj.x, proj.y + 12, vis.directional ? 6 : 9, 3, 0.3);
       spr
-        .setPosition(proj.x, proj.y)
-        .setRotation(vis.directional ? Math.atan2(proj.vy, proj.vx) : 0);
+        .setPosition(this.posPx(proj.x), this.posPx(proj.y))
+        .setRotation(vis.directional ? this.rotStep(Math.atan2(proj.vy, proj.vx)) : 0);
     }
 
     for (const [id, spr] of this.projectileSprites.entries()) {

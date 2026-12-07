@@ -71,34 +71,74 @@ async function bootstrap(): Promise<void> {
     },
   );
 
-  // Local-only developer helpers (never on Reddit): window.dungeonleDev.floor(3)
-  // jumps to floor 3; ?floor=3 does the same when a run starts.
+  // Local-only developer helpers (never on Reddit): window.dungeonleDev.floor(3),
+  // .fps(24), .snap(true), or ?floor=3&fps=24&snap=1 when a run starts.
   const isLocalDev = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   const devFloor = Number(params.get('floor') ?? '');
+  const initialFps = Number(params.get('fps') ?? '');
+  const initialSnap = params.get('snap') === '1';
   if (isLocalDev) {
+    const fpsModes: Array<number | null> = [null, 30, 24, 15];
+    let fpsModeIdx =
+      Number.isFinite(initialFps) && fpsModes.includes(initialFps)
+        ? fpsModes.indexOf(initialFps)
+        : 0;
+    let snapOn = initialSnap;
+    scene.setVisualFpsCap(fpsModes[fpsModeIdx] ?? null);
+    scene.setPixelSnapMode(snapOn);
+
     const jump = (floor: number): string => {
       if (sim.state.phase !== 'playing') return 'Start a run first, then call floor(n).';
       sim.debugJumpToFloor(floor);
       return `Jumped to floor ${sim.state.floor}`;
     };
-    Object.assign(window, { dungeonleDev: { floor: jump } });
+    const setFps = (fps: number | null): string => {
+      scene.setVisualFpsCap(fps);
+      return fps ? `Visual FPS capped at ${fps}` : 'Visual FPS uncapped';
+    };
+    const setSnap = (on: boolean): string => {
+      snapOn = on;
+      scene.setPixelSnapMode(on);
+      return `Pixel snap ${on ? 'ON' : 'OFF'}`;
+    };
+    Object.assign(window, { dungeonleDev: { floor: jump, fps: setFps, snap: setSnap } });
 
-    // HUD button: skip to the next floor (keeps HP and relics).
+    // HUD buttons: skip floor + test stepped FPS / pixel-grid snapping (local dev only).
     const pauseBtn = document.getElementById('hud-pause-btn');
     if (pauseBtn?.parentElement) {
-      const skipBtn = document.createElement('button');
-      skipBtn.type = 'button';
-      skipBtn.className = 'hud-btn hud-dev-skip';
-      skipBtn.textContent = 'Skip floor ⏭';
-      skipBtn.title = 'Dev only: jump to the next floor';
-      skipBtn.tabIndex = -1;
-      // Don't take focus, or Space (attack) would press the button again.
-      skipBtn.addEventListener('mousedown', (e) => e.preventDefault());
-      skipBtn.addEventListener('click', () => {
-        jump(sim.state.floor + 1);
-        skipBtn.blur();
+      const makeDevBtn = (text: string, title: string, onClick: (btn: HTMLButtonElement) => void): void => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hud-btn hud-dev-skip';
+        btn.textContent = text;
+        btn.title = title;
+        btn.tabIndex = -1;
+        // Don't take focus, or Space (attack) would press the button again.
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+          onClick(btn);
+          btn.blur();
+        });
+        pauseBtn.parentElement!.insertBefore(btn, pauseBtn);
+      };
+
+      const fpsLabel = (): string => `FPS: ${fpsModes[fpsModeIdx] ?? 'Full'}`;
+      makeDevBtn(fpsLabel(), 'Test stepped visual FPS cap (Full / 30 / 24 / 15)', (btn) => {
+        fpsModeIdx = (fpsModeIdx + 1) % fpsModes.length;
+        scene.setVisualFpsCap(fpsModes[fpsModeIdx] ?? null);
+        btn.textContent = fpsLabel();
       });
-      pauseBtn.parentElement.insertBefore(skipBtn, pauseBtn);
+
+      const snapLabel = (): string => `Snap: ${snapOn ? 'ON' : 'OFF'}`;
+      makeDevBtn(snapLabel(), 'Snap sprites to the 3px pixel grid + fixed rotation steps', (btn) => {
+        snapOn = !snapOn;
+        scene.setPixelSnapMode(snapOn);
+        btn.textContent = snapLabel();
+      });
+
+      makeDevBtn('Skip floor ⏭', 'Dev only: jump to the next floor', () => {
+        jump(sim.state.floor + 1);
+      });
     }
     if (Number.isFinite(devFloor) && devFloor > 1) {
       const waitForRun = window.setInterval(() => {
