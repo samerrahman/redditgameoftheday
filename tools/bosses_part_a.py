@@ -195,21 +195,20 @@ def _draw_crown_3pt(
 
 
 # ===========================================================================
-# 1. KING SLIME (13 colors)
+# 1. GIANT SLIME (12 colors)
 # ===========================================================================
 SLIME_PAL = {
-    "s": "#183c34",  # deep emerald base shadow
+    "s": "#183c34",  # deep emerald base shadow / pooled skirt
     "d": "#286e4c",  # emerald mid-dark
     "m": "#4eab5b",  # vibrant emerald midtone
-    "l": "#a6e676",  # bright lime top-center specular
-    "e": "#e8f7d4",  # crisp specular / eye gleam
-    "k": "#122c27",  # deep translucent interior shadow / maw
-    "b": "#7cc48b",  # submerged skull & inner bubble tint
-    "G": "#c98026",  # crown gold shadow
-    "g": "#f5c842",  # crown gold mid
-    "Y": "#fff6b3",  # crown cream specular
-    "r": "#d43248",  # ruby & acidic mouth core
-    "R": "#ff8c9e",  # ruby highlight & bright acid glow
+    "l": "#9ae66e",  # bright lime top-center highlight
+    "e": "#ebfad8",  # crisp specular / eye catchlight
+    "k": "#112b29",  # deep translucent cavity shadow
+    "t": "#258a7b",  # cool jade-teal inner depth / core halo
+    "c": "#5ef2b8",  # bioluminescent cyan-mint nucleus / bubble rim
+    "y": "#e6ff6b",  # volatile chartreuse attack glow / fierce eye flare
+    "b": "#73c98d",  # translucent inner bubble tint
+    "o": "#b8d4b0",  # muted green-tinted submerged bone speck
 }
 
 
@@ -220,28 +219,48 @@ def build_slime() -> dict[str, Image.Image]:
         w_half: int,
         top_y: int,
         bot_y: int,
-        crown_y: int,
         bubble_dy: int = 0,
-        eye_squint: bool = False,
-        maw_open: int = 0,
+        eye_mode: str = "normal",
+        surge: int = 0,
         droplets: list[tuple[int, int, str]] | None = None,
-        glint: bool = False,
+        crest_lobes: bool = False,
         puff_ring: bool = False,
     ) -> Image.Image:
         c = Canvas(SLIME_PAL)
         cx = 15.5
-        x0 = int(round(cx - w_half))
-        x1 = int(round(cx + w_half))
+        x0 = max(2, int(round(cx - w_half)))
+        x1 = min(29, int(round(cx + w_half)))
+
+        # Symmetric lower-flank pseudopod lobes so it reads as an organic creeping ooze boss
+        lobe_y0 = max(top_y + 4, bot_y - 5)
+        c.ellipse(max(1, x0 - 1), lobe_y0, min(30, x0 + 3), bot_y, "s")
+        c.ellipse(max(1, x1 - 3), lobe_y0, min(30, x1 + 1), bot_y, "s")
 
         # Main dome: shadow shell -> emerald mid -> top-center lit dome
         c.ellipse(x0, top_y, x1, bot_y, "s")
-        # Flatten bottom base slightly into heavy jelly skirt
-        c.hline(x0 + 2, x1 - 2, bot_y, "s")
+        # Flatten bottom base into heavy pooled jelly skirt
+        c.hline(max(2, x0), min(29, x1), bot_y, "s")
         c.ellipse(x0 + 1, top_y, x1 - 1, bot_y - 1, "d")
+
+        # Soften pseudopod interiors symmetrically
+        c.ellipse(max(2, x0), lobe_y0 + 1, min(29, x0 + 2), bot_y - 1, "d")
+        c.ellipse(max(2, x1 - 2), lobe_y0 + 1, min(29, x1), bot_y - 1, "d")
+
         # Midtone center dome (symmetric center-overhead)
-        c.ellipse(x0 + 3, top_y + 1, x1 - 3, bot_y - 2, "m")
+        c.ellipse(x0 + 2, top_y + 1, x1 - 2, bot_y - 2, "m")
         # Top-center bright lime highlight cap
-        c.ellipse(x0 + 5, top_y + 1, x1 - 5, top_y + max(4, (bot_y - top_y) // 2), "l")
+        cap_bot = min(bot_y - 3, top_y + max(5, (bot_y - top_y) // 2))
+        c.ellipse(x0 + 4, top_y + 1, x1 - 4, cap_bot, "l")
+
+        # Optional volatile upper-dome crest lobes during attack surge
+        if crest_lobes:
+            c.ellipse(10, max(1, top_y - 1), 13, top_y + 2, "m")
+            c.ellipse(18, max(1, top_y - 1), 21, top_y + 2, "m")
+            c.px(11, max(1, top_y - 1), "l")
+            c.px(20, max(1, top_y - 1), "l")
+            c.ellipse(14, max(1, top_y - 2), 17, top_y + 1, "l")
+            c.hline(15, 16, max(1, top_y - 1), "e")
+
         # Crisp overhead specular crescent
         c.hline(13, 18, top_y + 1, "e")
         c.px(12, top_y + 2, "e")
@@ -254,112 +273,123 @@ def build_slime() -> dict[str, Image.Image]:
         c.px(x1 - 3, top_y + 3, "l")
 
         # Bottom gelatinous puddle rim detail
-        c.hline(x0 + 4, x1 - 4, bot_y - 1, "d")
-        c.hline(x0 + 6, x1 - 6, bot_y - 2, "m")
+        c.hline(x0 + 3, x1 - 3, bot_y - 1, "d")
+        c.hline(x0 + 5, x1 - 5, bot_y - 2, "m")
 
-        # Embedded translucent treasures inside jelly (mini skull left, gold coin + bubbles right)
-        if maw_open == 0:
-            sy = min(bot_y - 5, top_y + 8 + bubble_dy)
-            # Mini submerged skull (3x3 cranium + teeth)
-            sx = max(x0 + 3, 7)
-            c.rect(sx, sy, sx + 2, sy + 1, "b")
-            c.px(sx, sy, "e")
-            c.px(sx, sy + 1, "k")
-            c.px(sx + 2, sy + 1, "k")
-            c.hline(sx, sx + 2, sy + 2, "b")
-            c.px(sx + 1, sy + 2, "k")
-            # Submerged gold coin + rising air bubbles on right
-            bx = min(x1 - 4, 22)
-            c.rect(bx, sy + 1, bx + 1, sy + 2, "G")
-            c.px(bx, sy + 1, "g")
-            c.px(bx + 1, sy + 1, "Y")
-            # Translucent air bubbles
-            c.rect(bx, sy - 3, bx + 1, sy - 2, "b")
-            c.px(bx, sy - 3, "e")
-            c.px(sx + 2, sy - 2, "e")
-        else:
-            # Swirling bubbles pushed outward during attack
-            c.px(x0 + 3, top_y + 5, "e")
-            c.px(x0 + 4, top_y + 6, "b")
-            c.px(x1 - 3, top_y + 5, "e")
-            c.px(x1 - 4, top_y + 6, "b")
+        # Translucent internal bubbles & soft submerged gelatinous depth
+        # (Kept small, off-center, and un-outlined so nothing below the eyes ever reads as a mouth.)
+        rel_y = min(bot_y - 4, top_y + 7 + bubble_dy)
+        bx_l = max(x0 + 3, 7)
+        bx_r = min(x1 - 3, 24)
+        # Soft internal jelly gradient pocket near bottom skirt (wide horizontal ripple, no oval hole)
+        c.hline(x0 + 5, x1 - 5, bot_y - 3, "t")
+        c.hline(x0 + 7, x1 - 7, bot_y - 2, "t")
+        if surge >= 2:
+            c.hline(x0 + 6, x1 - 6, bot_y - 3, "c")
+            c.px(14, bot_y - 2, "c")
+            c.px(17, bot_y - 2, "c")
 
-        # Expressive boss eyes
-        ey = top_y + (4 if maw_open > 0 else max(5, (bot_y - top_y) // 3))
-        if eye_squint:
-            c.hline(11, 13, ey, "#")
-            c.hline(18, 20, ey, "#")
-            c.px(12, ey - 1, "e")
-            c.px(19, ey - 1, "e")
+        # Rising translucent bubbles inside flanks
+        if surge == 0:
+            c.rect(bx_l, rel_y + 1, bx_l + 1, rel_y + 2, "t")
+            c.px(bx_l, rel_y + 1, "b")
+            c.px(bx_l + 1, rel_y - 1, "e")
+            c.rect(bx_r - 1, rel_y, bx_r, rel_y + 1, "t")
+            c.px(bx_r - 1, rel_y, "c")
+            c.px(bx_r, rel_y - 2, "e")
+            # Tiny submerged bone chip tucked near left lower skirt
+            c.px(bx_l + 1, min(bot_y - 2, rel_y + 5), "o")
+            c.px(bx_l + 2, min(bot_y - 2, rel_y + 5), "o")
         else:
-            c.rect(11, ey, 13, ey + 2, "#")
-            c.rect(18, ey, 20, ey + 2, "#")
-            c.px(12, ey, "e")
+            c.px(x0 + 3, top_y + 5, "c")
+            c.px(x0 + 4, top_y + 6, "e")
+            c.px(x1 - 3, top_y + 5, "c")
+            c.px(x1 - 4, top_y + 6, "e")
+            c.px(x0 + 4, bot_y - 4, "c")
+            c.px(x1 - 4, bot_y - 4, "c")
+
+        # Expressive boss eyes (centered cleanly on the face — ZERO mouth anywhere)
+        ey = min(bot_y - 5, top_y + max(5, (bot_y - top_y) // 2 - 2))
+        if eye_mode == "squint":
+            c.hline(10, 13, ey, "#")
+            c.hline(18, 21, ey, "#")
+            c.px(11, ey - 1, "e")
+            c.px(20, ey - 1, "e")
+        elif eye_mode == "glare":
+            # Fierce furrowed `\ /` boss eyes sloping down toward center
+            c.rect(10, ey, 13, ey + 2, "#")
+            c.rect(18, ey, 21, ey + 2, "#")
+            # Raise outer brow corner (`\   /` angle) and tuck inner top corner down
+            c.px(10, ey - 1, "#")
+            c.px(11, ey - 1, "#")
+            c.px(21, ey - 1, "#")
+            c.px(20, ey - 1, "#")
+            c.px(13, ey, "m")
+            c.px(18, ey, "m")
+            # Sharp glowing irises
+            c.px(11, ey + 1, "e" if surge >= 2 else "c")
+            c.px(12, ey + 1, "y")
+            c.px(20, ey + 1, "e" if surge >= 2 else "c")
+            c.px(19, ey + 1, "y")
+        else:
+            c.rect(10, ey, 13, ey + 2, "#")
+            c.rect(18, ey, 21, ey + 2, "#")
+            c.px(11, ey, "e")
             c.px(19, ey, "e")
-            c.px(11, ey + 2, "l")
-            c.px(20, ey + 2, "l")
-
-        # Acidic/fiery maw during attack
-        if maw_open > 0:
-            my0 = ey + 4
-            my1 = min(bot_y - 2, my0 + maw_open + 1)
-            mx0 = 15 - (3 + maw_open // 2)
-            mx1 = 16 + (3 + maw_open // 2)
-            c.ellipse(mx0, my0, mx1, my1, "#")
-            c.ellipse(mx0 + 1, my0 + 1, mx1 - 1, my1 - 1, "k")
-            # Glowing acidic tongue / fire core inside maw
-            c.hline(14, 17, my1 - 1, "r")
-            c.hline(13, 18, my0 + 2, "r")
-            c.hline(14, 17, my0 + 2, "R")
-            c.px(15, my0 + 3 if my0 + 3 < my1 else my0 + 2, "Y")
-            c.px(16, my0 + 3 if my0 + 3 < my1 else my0 + 2, "Y")
-            # Dripping slime fangs along upper jaw
-            c.px(mx0 + 2, my0 + 1, "l")
-            c.px(mx1 - 2, my0 + 1, "l")
-            c.px(15, my0 + 1, "e")
-            c.px(16, my0 + 1, "e")
+            c.px(10, ey + 2, "l")
+            c.px(21, ey + 2, "l")
 
         if puff_ring:
-            c.px(x0 - 1, bot_y - 3, "l")
-            c.px(x1 + 1, bot_y - 3, "l")
+            c.px(max(1, x0 - 1), bot_y - 3, "l")
+            c.px(min(30, x1 + 1), bot_y - 3, "l")
+            c.px(max(1, x0 - 1), bot_y - 4, "c")
+            c.px(min(30, x1 + 1), bot_y - 4, "c")
 
         if droplets:
             for dx, dy, col in droplets:
-                c.px(dx, dy, col)
+                if 1 <= dx <= 30 and 1 <= dy <= 30:
+                    c.px(dx, dy, col)
 
-        # Regal 3-point jeweled gold crown seated atop dome
-        _draw_crown_3pt(c, 15, crown_y, "G", "g", "Y", "r", "R", glint=glint)
         return c.to_image()
 
-    # Idle: rhythmic squash/jiggle + crown bob
-    frames["idle_0"] = make(11, 11, 28, 11, bubble_dy=0)
-    frames["idle_1"] = make(12, 12, 28, 12, bubble_dy=1)
-    frames["idle_2"] = make(13, 13, 29, 13, bubble_dy=1, glint=True)
-    frames["idle_3"] = make(10, 10, 28, 10, bubble_dy=-1)
+    # Idle: heavy rhythmic squash/jiggle + floating core & bubbles
+    frames["idle_0"] = make(11, 9, 28, bubble_dy=0)
+    frames["idle_1"] = make(12, 10, 28, bubble_dy=1)
+    frames["idle_2"] = make(13, 11, 29, bubble_dy=1)
+    frames["idle_3"] = make(10, 8, 28, bubble_dy=-1)
 
-    # Run: compressed launch -> airborne stretch -> forward bound -> splat
-    frames["run_0"] = make(13, 14, 29, 14, bubble_dy=1, eye_squint=True)
+    # Run: compressed launch -> high airborne stretch -> forward bound -> heavy splat
+    frames["run_0"] = make(13, 13, 29, bubble_dy=1, eye_mode="squint")
     frames["run_1"] = make(
-        8, 7, 23, 7, bubble_dy=-1,
-        droplets=[(9, 25, "l"), (9, 26, "m"), (22, 25, "l"), (22, 26, "m"), (15, 26, "d")],
+        8, 4, 23, bubble_dy=-1,
+        droplets=[(9, 25, "l"), (9, 26, "m"), (22, 25, "l"), (22, 26, "m"), (15, 26, "c")],
     )
     frames["run_2"] = make(
-        9, 9, 25, 9, bubble_dy=0, glint=True,
-        droplets=[(8, 26, "m"), (23, 26, "m"), (15, 28, "d")],
+        9, 6, 25, bubble_dy=0,
+        droplets=[(8, 26, "m"), (23, 26, "m"), (15, 28, "t")],
     )
     frames["run_3"] = make(
-        14, 15, 29, 15, bubble_dy=1, eye_squint=True,
-        droplets=[(2, 24, "l"), (3, 25, "m"), (29, 24, "l"), (28, 25, "m")],
+        14, 14, 29, bubble_dy=1, eye_mode="squint",
+        droplets=[(2, 23, "l"), (3, 24, "m"), (29, 23, "l"), (28, 24, "m")],
     )
 
-    # Attack: puff wide -> fiery/acidic mouth lunge + crown glint
-    frames["attack_0"] = make(12, 10, 28, 10, bubble_dy=-1, puff_ring=True, glint=True)
-    frames["attack_1"] = make(12, 11, 29, 11, maw_open=3, glint=True)
-    frames["attack_2"] = make(
-        13, 12, 29, 12, maw_open=5, glint=True,
-        droplets=[(14, 28, "R"), (17, 28, "R"), (11, 26, "l"), (20, 26, "l")],
+    # Attack: puff wide & glare -> volatile crest swell & nucleus surge -> ooze eruption -> settle
+    frames["attack_0"] = make(12, 9, 28, bubble_dy=-1, eye_mode="glare", surge=1, puff_ring=True)
+    frames["attack_1"] = make(
+        13, 8, 29, bubble_dy=0, eye_mode="glare", surge=2, crest_lobes=True,
+        droplets=[(5, 11, "c"), (26, 11, "c"), (4, 15, "l"), (27, 15, "l")],
     )
-    frames["attack_3"] = make(11, 12, 29, 12, maw_open=1, droplets=[(15, 27, "r")])
+    frames["attack_2"] = make(
+        14, 9, 29, bubble_dy=1, eye_mode="glare", surge=2, crest_lobes=True, puff_ring=True,
+        droplets=[
+            (4, 8, "y"), (5, 9, "c"), (27, 8, "y"), (26, 9, "c"),
+            (3, 17, "l"), (28, 17, "l"), (9, 5, "l"), (22, 5, "l"),
+        ],
+    )
+    frames["attack_3"] = make(
+        12, 10, 29, bubble_dy=0, eye_mode="glare", surge=1,
+        droplets=[(7, 8, "c"), (24, 8, "c")],
+    )
 
     return frames
 
