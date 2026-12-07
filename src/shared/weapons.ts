@@ -13,10 +13,8 @@ export type WeaponDef = {
   id: WeaponId;
   name: string;
   emoji: string;
-  /** One-line playstyle pitch shown in the shop. */
+  /** Short weapon description shown in the shop. */
   tagline: string;
-  pros: string;
-  cons: string;
   cost: number;
   /** Atlas frame used for the held weapon sprite. */
   sprite: string;
@@ -49,9 +47,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'longsword',
     name: 'Longsword',
     emoji: '🗡️',
-    tagline: 'Reliable all-rounder. Wide arc, solid reach.',
-    pros: 'Wide cleave, breaks armour',
-    cons: 'Nothing special',
+    tagline: 'Balanced reach and swing speed. Easy to control in tight rooms.',
     cost: 0,
     sprite: 'tile_106',
     style: 'melee',
@@ -71,9 +67,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'dagger',
     name: 'Twin Daggers',
     emoji: '🔪',
-    tagline: 'Blinding speed up close. Stay in their face.',
-    pros: 'Very fast, move freely while attacking',
-    cons: 'Short reach, light knockback',
+    tagline: 'Quick close-up slashes you can move through, though you have to get right on top of enemies.',
     cost: 250,
     sprite: 'tile_103',
     style: 'melee',
@@ -93,9 +87,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'hammer',
     name: 'War Hammer',
     emoji: '🔨',
-    tagline: 'Slow, huge swings that flatten whole crowds.',
-    pros: 'Massive arc, stuns on hit',
-    cons: 'Very slow, rooted while swinging',
+    tagline: 'Heavy, sweeping blows that stun on impact, at the cost of a long wind-up and slow recovery.',
     cost: 400,
     sprite: 'tile_117',
     style: 'melee',
@@ -115,9 +107,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'scatter_staff',
     name: 'Scatter Staff',
     emoji: '🔮',
-    tagline: 'Shotgun blast of bolts. Devastating point-blank.',
-    pros: 'Hits several foes at once',
-    cons: 'Short range, weak vs armour, no stun',
+    tagline: 'Fires a five-bolt spread that hits hard up close, but loses punch at range.',
     cost: 400,
     sprite: 'tile_129',
     style: 'ranged',
@@ -138,9 +128,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'arcane_lance',
     name: 'Arcane Lance',
     emoji: '🎯',
-    tagline: 'Sniper bolt that pierces a whole line of enemies.',
-    pros: 'Huge range, pierces a whole line',
-    cons: 'Slow to fire, low damage, no stun',
+    tagline: 'Shoots a single piercing bolt across the room, with a long pause between shots.',
     cost: 600,
     sprite: 'tile_130',
     style: 'ranged',

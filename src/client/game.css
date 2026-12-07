@@ -1890,21 +1890,12 @@ button:focus-visible {
   opacity: 0.85;
 }
 
-.weapon-tradeoffs {
-  list-style: none;
+.weapon-desc {
   margin: 0 0 6px;
-  padding: 0;
-  display: grid;
-  gap: 3px;
-  font-size: 0.86rem;
-}
-
-.weapon-tradeoffs .is-pro {
-  color: #86efac;
-}
-
-.weapon-tradeoffs .is-con {
-  color: #fca5a5;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 /* Gacha */
@@ -2122,7 +2113,7 @@ button:focus-visible {
   text-align: center;
 }
 
-.weapon-card .weapon-tradeoffs {
+.weapon-card .weapon-desc {
   font-size: 0.8rem;
   margin: 0;
 }

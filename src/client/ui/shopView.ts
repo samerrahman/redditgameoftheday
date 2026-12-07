@@ -169,8 +169,7 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
     stage.appendChild(weaponArt(id, w.sprite, 5));
 
     const name = el('h4', 'weapon-name', isTrialForced ? `${w.name} (Today's Trial)` : w.name);
-    const tradeoffs = el('ul', 'weapon-tradeoffs');
-    tradeoffs.append(el('li', 'is-pro', `+ ${w.pros}`), el('li', 'is-con', `− ${w.cons}`));
+    const desc = el('p', 'weapon-desc', w.tagline);
 
     const btn = el('button', 'shop-buy-btn');
     btn.type = 'button';
@@ -194,7 +193,7 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
         void run({ action: 'buy_weapon', weaponId: id }, `${w.name} equipped`);
       });
     }
-    card.append(stage, name, tradeoffs, btn);
+    card.append(stage, name, desc, btn);
     grid.appendChild(card);
   }
   wrap.appendChild(grid);

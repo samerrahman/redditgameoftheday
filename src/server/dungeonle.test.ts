@@ -1534,14 +1534,22 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
     assert.equal(sim.state.breakables[0]!.opened ?? false, false, 'attacks never open or break chests');
 
-    // Walking up opens it, and it stays in the room as an open chest.
+    // Walking up opens it, emits floating +4 COINS feedback, visibly bursts coins, and keeps an open chest.
     sim.state.player.x = chest.x;
     sim.state.player.y = chest.y + 34;
     sim.step(idleInput());
     assert.equal(sim.state.breakables.length, 1, 'chest stays in the room');
     assert.equal(sim.state.breakables[0]!.opened, true, 'chest opens when you walk up');
+    assert.ok(
+      sim.state.floatingTexts.some((t) => t.text === '+4 COINS'),
+      'opening a chest must show clear floating coin text',
+    );
+    assert.ok(sim.state.coins.length > 0, 'chest coins should visibly pop out before pickup');
     const uncollected = sim.state.coins.reduce((sum, c) => sum + c.value, 0);
     assert.equal(sim.state.stats.coinsEarned - earnedBefore + uncollected, 4, 'a chest gives 4 coins');
+
+    stepFrames(sim, 40, () => idleInput());
+    assert.equal(sim.state.stats.coinsEarned - earnedBefore, 4, 'burst coins magnetize and collect cleanly');
   });
 
   void it('disguises Mimics as still chests that wake when you get close and never block room clears', () => {

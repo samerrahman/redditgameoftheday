@@ -1201,6 +1201,7 @@ export class GameSimulation {
     br.hitFlash = 0.12;
     const coins = Math.max(4, Math.round(4 * this.floorScaling.coinMult));
     this.spawnCoins(br.x, br.y - 6, coins, false);
+    this.addFloatingText(br.x, br.y - 24, `+${coins} COINS`, '#fde047', 1.05);
     this.spawnParticles(br.x, br.y, '#fde047', 12, 155);
     if (this.lootRng.next() < HEART_CRATE_CHANCE) {
       s.hearts.push({ id: this.nextEntityId++, x: br.x, y: br.y + 26, age: 0 });
@@ -4022,7 +4023,7 @@ export class GameSimulation {
     for (let i = 0; i < maxEntities; i += 1) {
       const value = baseValue + (i < remainder ? 1 : 0);
       const ang = this.fxRng.range(0, Math.PI * 2);
-      const spd = this.fxRng.range(40, 105);
+      const spd = this.fxRng.range(75, 145);
       this.state.coins.push({
         id: this.nextEntityId++,
         x,
@@ -4047,7 +4048,7 @@ export class GameSimulation {
       const dy = p.y - coin.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist <= p.magnetRadius || s.roomState !== 'combat') {
+      if (coin.age >= 0.28 && (dist <= p.magnetRadius || s.roomState !== 'combat')) {
         coin.magnetized = true;
       }
 
@@ -4065,7 +4066,7 @@ export class GameSimulation {
       coin.y += coin.vy * dt;
       this.clampToArena(coin, 8);
 
-      if (Math.hypot(p.x - coin.x, p.y - coin.y) <= p.radius + 14) {
+      if (coin.age >= 0.22 && Math.hypot(p.x - coin.x, p.y - coin.y) <= p.radius + 14) {
         const value = Math.max(1, Math.round(coin.value * p.coinBonusMult));
         s.stats.coinsEarned += value;
         this.spawnParticles(coin.x, coin.y, '#fbbf24', 3, 60);
