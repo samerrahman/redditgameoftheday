@@ -303,6 +303,16 @@ export type RingEffect = {
   hitPlayer?: boolean | undefined;
 };
 
+export type VortexPulseEffect = {
+  x: number;
+  y: number;
+  maxRadius: number;
+  ttl: number;
+  maxTtl: number;
+  spinDir: 1 | -1;
+  pulled: Array<{ fromX: number; fromY: number; toX: number; toY: number }>;
+};
+
 export type LightningEffect = {
   points: Array<{ x: number; y: number }>;
   ttl: number;
@@ -450,6 +460,7 @@ export type GameState = {
   lobs: LobEffect[];
   slashes: SlashEffect[];
   rings: RingEffect[];
+  vortexPulses: VortexPulseEffect[];
   lightnings: LightningEffect[];
   particles: ParticleEffect[];
   debris: DebrisEffect[];
@@ -843,6 +854,7 @@ export class GameSimulation {
       lobs: [],
       slashes: [],
       rings: [],
+      vortexPulses: [],
       lightnings: [],
       particles: [],
       debris: [],
@@ -966,6 +978,7 @@ export class GameSimulation {
     s.delayedBlasts = [];
     s.lobs = [];
     s.rings = [];
+    s.vortexPulses = [];
     s.debris = [];
     s.coins = [];
     s.gems = [];
@@ -1069,6 +1082,7 @@ export class GameSimulation {
     s.floor = nextFloor;
     s.modifier = this.buildScaledModifier();
     s.slashes = [];
+    s.vortexPulses = [];
     s.afterimages = [];
     this.enterMapRoom(this.dungeonMap.startRoomId, 'portal', null);
     s.isFirstVisitToRoom = true;
@@ -1335,17 +1349,63 @@ export class GameSimulation {
     const vortexLv = p.relics.vortex_slam ?? 0;
     if (vortexLv > 0) {
       const pullRadius = 150 + 25 * (vortexLv - 1);
+      const pulled: Array<{ fromX: number; fromY: number; toX: number; toY: number }> = [];
       for (const enemy of s.enemies) {
         if (enemy.spawnShieldTimer > 0 || enemy.leapZ > 24) continue;
         const dx = p.x - enemy.x;
         const dy = p.y - enemy.y;
         const dist = Math.hypot(dx, dy);
         if (dist > p.radius + enemy.radius + 8 && dist <= pullRadius) {
+          const fromX = enemy.x;
+          const fromY = enemy.y;
           const pullDist = enemy.archetype === 'boss' ? 14 : 34 + 6 * (vortexLv - 1);
           const step = Math.min(pullDist, dist - (p.radius + enemy.radius + 6));
           enemy.x += (dx / dist) * step;
           enemy.y += (dy / dist) * step;
+          pulled.push({ fromX, fromY, toX: enemy.x, toY: enemy.y });
+
+          const dirX = dx / dist;
+          const dirY = dy / dist;
+          for (let i = 0; i < 3; i += 1) {
+            const perp = (i - 1) * 7;
+            const sparkSpd = this.fxRng.range(120, 210);
+            const sparkTtl = this.fxRng.range(0.16, 0.24);
+            s.particles.push({
+              x: fromX + -dirY * perp,
+              y: fromY + dirX * perp,
+              vx: dirX * sparkSpd,
+              vy: dirY * sparkSpd,
+              radius: 2.2,
+              ttl: sparkTtl,
+              maxTtl: sparkTtl,
+              color: i === 1 ? '#e9d5ff' : '#c084fc',
+            });
+          }
         }
+      }
+      s.vortexPulses.push({
+        x: p.x,
+        y: p.y,
+        maxRadius: pullRadius,
+        ttl: 0.28,
+        maxTtl: 0.28,
+        spinDir: p.swingCount % 2 === 1 ? 1 : -1,
+        pulled,
+      });
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2 + this.fxRng.range(-0.2, 0.2);
+        const startR = pullRadius * 0.85;
+        const inwardSpeed = pullRadius * 2.2;
+        s.particles.push({
+          x: p.x + Math.cos(a) * startR,
+          y: p.y + Math.sin(a) * startR,
+          vx: -Math.cos(a) * inwardSpeed,
+          vy: -Math.sin(a) * inwardSpeed,
+          radius: 2.4,
+          ttl: 0.22,
+          maxTtl: 0.22,
+          color: i % 2 === 0 ? '#c084fc' : '#a855f7',
+        });
       }
     }
 
@@ -4317,6 +4377,11 @@ export class GameSimulation {
       nextRings.push(ring);
     }
     s.rings = nextRings;
+
+    s.vortexPulses = s.vortexPulses.filter((vp) => {
+      vp.ttl -= dt;
+      return vp.ttl > 0;
+    });
 
     s.lightnings = s.lightnings.filter((l) => {
       l.ttl -= dt;

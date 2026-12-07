@@ -1549,6 +1549,7 @@ export class DungeonScene extends Phaser.Scene {
     this.syncProjectiles(shadowG, fxG, state);
     this.drawDebris(shadowG, fxG, state);
     this.drawSlashesRingsLightningsParticles(fxG, state);
+    this.drawVortexPulses(teleG, fxG, state);
     this.spawnProjectileTrails(state);
     this.fxParticles.draw(fxG);
     this.drawFloatingTexts(state);
@@ -3712,6 +3713,80 @@ export class DungeonScene extends Phaser.Scene {
       const alpha = Math.max(0, pt.ttl / pt.maxTtl);
       g.fillStyle(hexNum(pt.color), alpha);
       g.fillRect(pt.x - pt.radius, pt.y - pt.radius, pt.radius * 2, pt.radius * 2);
+    }
+  }
+
+  /** Renders inward-spiraling wind arms, perimeter motes, and pull streaks for Vortex Slam. */
+  private drawVortexPulses(
+    teleG: Phaser.GameObjects.Graphics,
+    fxG: Phaser.GameObjects.Graphics,
+    state: GameState,
+  ): void {
+    for (const vp of state.vortexPulses) {
+      const t = 1 - Math.max(0, Math.min(1, vp.ttl / vp.maxTtl));
+      const ease = 1 - Math.pow(1 - t, 2.2);
+      const fade = Math.sin(Math.min(1, t * 1.15) * Math.PI);
+      if (fade <= 0.02) continue;
+
+      const cx = snapPx(vp.x);
+      const cy = snapPx(vp.y);
+      const rStart = vp.maxRadius * (1 - 0.62 * ease);
+      const rEnd = Math.max(20, vp.maxRadius * (0.34 - 0.22 * ease));
+
+      // 4 swirling spiral wind-arms pulling inward toward the player.
+      for (let arm = 0; arm < 4; arm += 1) {
+        const baseAng = (arm * Math.PI) / 2 + vp.spinDir * t * 2.2;
+        const pts: Array<{ x: number; y: number }> = [];
+        const steps = 6;
+        for (let i = 0; i <= steps; i += 1) {
+          const frac = i / steps;
+          const r = rStart + (rEnd - rStart) * frac;
+          const ang = baseAng + vp.spinDir * frac * 0.9;
+          pts.push({
+            x: snapPx(cx + Math.cos(ang) * r),
+            y: snapPx(cy + Math.sin(ang) * r),
+          });
+        }
+        teleG.lineStyle(3, 0xa855f7, 0.78 * fade);
+        this.tracePolygon(teleG, pts, false);
+        teleG.strokePath();
+
+        // Inner bright leading edge on the last 3 segments + crisp pixel tip.
+        const tipPts = pts.slice(steps - 2);
+        teleG.lineStyle(1.5, 0xe9d5ff, 0.9 * fade);
+        this.tracePolygon(teleG, tipPts, false);
+        teleG.strokePath();
+
+        const lead = pts[pts.length - 1];
+        if (lead) {
+          teleG.fillStyle(0xf5f3ff, 0.95 * fade);
+          teleG.fillRect(lead.x - 1, lead.y - 1, 3, 3);
+        }
+      }
+
+      // 8 collapsing outer-range wind motes showing exact pull reach without a heavy ring.
+      const moteR = vp.maxRadius * (1 - 0.45 * ease);
+      for (let m = 0; m < 8; m += 1) {
+        const ang = (m * Math.PI) / 4 + vp.spinDir * t * 1.4;
+        const mx = snapPx(cx + Math.cos(ang) * moteR);
+        const my = snapPx(cy + Math.sin(ang) * moteR);
+        teleG.fillStyle(m % 2 === 0 ? 0xc084fc : 0x7c3aed, 0.85 * fade);
+        teleG.fillRect(mx - 1, my - 1, 3, 3);
+      }
+
+      // Suction streaks showing each pulled enemy's displacement vector.
+      for (const pull of vp.pulled) {
+        const fx0 = snapPx(pull.fromX);
+        const fy0 = snapPx(pull.fromY);
+        const tx0 = snapPx(pull.toX);
+        const ty0 = snapPx(pull.toY);
+        fxG.lineStyle(3, 0xa855f7, 0.75 * fade);
+        fxG.lineBetween(fx0, fy0, tx0, ty0);
+        fxG.lineStyle(1.5, 0xf5f3ff, 0.9 * fade);
+        fxG.lineBetween(fx0, fy0, tx0, ty0);
+        fxG.fillStyle(0xf5f3ff, 0.95 * fade);
+        fxG.fillRect(tx0 - 1, ty0 - 1, 3, 3);
+      }
     }
   }
 

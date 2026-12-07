@@ -559,6 +559,9 @@ void describe('Attack Relics (Blade & Arcane)', () => {
 
     const pulledDist = Math.hypot(e1.x - sim.state.player.x, e1.y - sim.state.player.y);
     assert.ok(pulledDist < startDist);
+    assert.equal(sim.state.vortexPulses.length, 1);
+    assert.equal(sim.state.vortexPulses[0]?.maxRadius, 150);
+    assert.ok((sim.state.vortexPulses[0]?.pulled.length ?? 0) >= 1);
     assert.equal(
       sim.state.projectiles.some((pr) => pr.friendly && pr.kind === 'rift_wave'),
       true,
@@ -570,6 +573,9 @@ void describe('Attack Relics (Blade & Arcane)', () => {
     assert.equal(sim.state.delayedBlasts.some((b) => b.kind === 'shatter_quake'), true);
     assert.ok(sim.state.coins.length > 0);
     assert.ok(sim.state.player.hp > 60);
+
+    for (let i = 0; i < 20; i += 1) sim.step(idleInput(), 1 / 60);
+    assert.equal(sim.state.vortexPulses.length, 0);
   });
 });
 
