@@ -88,12 +88,12 @@ void describe('Explosive barrel room density and placement balance', () => {
       }
     }
 
+    assert.equal(getMaxBarrelsForObstacles(4), 1, '4+ block rooms still cap at 1 barrel if generated');
     assert.ok(openRooms >= 5, `expected open barrel rooms in sample, got ${openRooms}`);
     assert.ok(lightBlockRooms >= 10, `expected light-block barrel rooms in sample, got ${lightBlockRooms}`);
-    assert.ok(denseBlockRooms >= 20, `expected dense-block barrel rooms in sample, got ${denseBlockRooms}`);
-    assert.ok(heavyBlockRooms >= 10, `expected heavy-block barrel rooms in sample, got ${heavyBlockRooms}`);
+    assert.ok(denseBlockRooms + heavyBlockRooms >= 10, `expected dense-block barrel rooms in sample, got ${denseBlockRooms + heavyBlockRooms}`);
     assert.ok(
-      denseBarrels / denseBlockRooms < openBarrels / openRooms,
+      denseBarrels / Math.max(1, denseBlockRooms) < openBarrels / openRooms,
       'dense-block rooms should average fewer barrels than open rooms',
     );
   });

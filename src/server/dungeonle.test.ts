@@ -2823,4 +2823,53 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       `player must be pushed out of solid north-wall decor prop (got x=${p.x}, y=${p.y})`,
     );
   });
+
+  void it('keeps spikes harmless to enemies, routes enemies around solid chests, removes sky bricks/rainbow, and trims room obstacles to <= 3', () => {
+    const profile = createDefaultProfile();
+    const sim = new GameSimulation('2026-12-06', profile);
+    sim.startNewRun('2026-12-06', profile, { ignoreDailyWeaponRule: true });
+    sim.state.obstacles = [];
+    sim.state.decorProps = [];
+    sim.state.player.x = 120;
+    sim.state.player.y = 350;
+
+    const chaser = createEnemy(9301, 'chaser', 300, 200, 1, 1, 1, 1);
+    chaser.spawnShieldTimer = 0;
+    sim.state.enemies = [chaser];
+    sim.state.hazards = [
+      { id: 9302, type: 'spikes', x: 300, y: 200, w: CELL_SIZE, h: CELL_SIZE, dirX: 0, dirY: 0, timer: 1.5, active: true, hp: 20, destroyed: false },
+    ];
+    const hpBefore = chaser.hp;
+    stepFrames(sim, 45, () => idleInput());
+    assert.equal(chaser.hp, hpBefore, 'active spikes must not damage enemies');
+
+    // Solid chest directly between enemy and player: enemy should steer around and reach player.
+    sim.state.hazards = [];
+    sim.state.player.x = 240;
+    sim.state.player.y = 240;
+    sim.state.breakables = [
+      { id: 9303, kind: 'chest', x: 340, y: 240, hp: 99, maxHp: 99, radius: 18, hitFlash: 0, opened: true },
+    ];
+    const chaser2 = createEnemy(9304, 'chaser', 440, 240, 1, 1, 1, 1);
+    chaser2.spawnShieldTimer = 0;
+    sim.state.enemies = [chaser2];
+    const startDist = Math.hypot(chaser2.x - sim.state.player.x, chaser2.y - sim.state.player.y);
+    stepFrames(sim, 90, () => idleInput());
+    const endDist = Math.hypot(chaser2.x - sim.state.player.x, chaser2.y - sim.state.player.y);
+    assert.ok(endDist < startDist - 40, `enemy must path around solid chest (start=${startDist}, end=${endDist})`);
+
+    const biomesSrc = readFileSync(new URL('../client/config/biomes.ts', import.meta.url), 'utf8');
+    assert.equal(biomesSrc.includes("accents: ['floor_5']"), false, 'sky biome must omit yellow brick floor_5 accents');
+    assert.equal(biomesSrc.includes('rainbow_top'), false, 'sky biome must omit floating rainbow prop');
+
+    for (let floor = 1; floor <= 6; floor += 1) {
+      const map = buildDailyDungeonMap('2026-12-06', floor, 'spikes');
+      for (const room of map.rooms) {
+        assert.ok(
+          room.blueprint.obstacles.length <= 3,
+          `F${floor} R${room.roomIndex} has ${room.blueprint.obstacles.length} blocks (expected <= 3)`,
+        );
+      }
+    }
+  });
 });

@@ -1814,7 +1814,6 @@ export class GameSimulation {
       if (haz.destroyed) continue;
 
       if (haz.type === 'spikes') {
-        const prevTimer = haz.timer;
         haz.timer = (haz.timer + dt) % SPIKE_CYCLE_SEC;
         haz.active = isSpikeActive(haz.timer);
         if (haz.active) {
@@ -1825,17 +1824,6 @@ export class GameSimulation {
             Math.abs(p.y - haz.y) <= halfH + p.radius * 0.5
           ) {
             this.damagePlayer(12 * s.modifier.enemyDamageMult);
-          }
-          for (const enemy of [...s.enemies]) {
-            if (enemy.spawnShieldTimer > 0 || enemy.archetype === 'boss') continue;
-            if (
-              Math.abs(enemy.x - haz.x) <= halfW + enemy.radius * 0.4 &&
-              Math.abs(enemy.y - haz.y) <= halfH + enemy.radius * 0.4
-            ) {
-              if (!isSpikeActive(prevTimer) || Math.floor(prevTimer * 4) !== Math.floor(haz.timer * 4)) {
-                this.damageEnemy(enemy, 14, 0, 0, false, '#f43f5e');
-              }
-            }
           }
         }
       } else if (haz.type === 'currents') {
@@ -4498,16 +4486,48 @@ export class GameSimulation {
     };
   }
 
-  private hasClearLine(x1: number, y1: number, x2: number, y2: number, pad: number): boolean {
-    if (this.state.obstacles.length === 0) return true;
+  private pointInSolidProp(x: number, y: number, pad: number): boolean {
+    if (this.pointInDecorProp(x, y, pad)) return true;
+    for (const br of this.state.breakables) {
+      if (Math.hypot(x - br.x, y - (br.y + 4)) < 15 + pad) return true;
+    }
+    for (const enemy of this.state.enemies) {
+      if (enemy.dormant && Math.hypot(x - enemy.x, y - (enemy.y + 4)) < 15 + pad) return true;
+    }
+    if (
+      this.state.fountain &&
+      Math.hypot(x - this.state.fountain.x, y - (this.state.fountain.y + 6)) < 17 + pad
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  private hasClearLine(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    pad: number,
+    includeSolidProps = false,
+  ): boolean {
+    const checkProps =
+      includeSolidProps &&
+      (this.state.decorProps.length > 0 ||
+        this.state.breakables.length > 0 ||
+        this.state.fountain !== null ||
+        this.state.enemies.some((e) => e.dormant));
+    if (this.state.obstacles.length === 0 && !checkProps) return true;
+    const isBlockedAt = (px: number, py: number): boolean =>
+      this.pointInObstacle(px, py, pad) || (checkProps && this.pointInSolidProp(px, py, pad));
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy);
-    if (dist <= 1) return !this.pointInObstacle(x2, y2, pad);
+    if (dist <= 1) return !isBlockedAt(x2, y2);
     const steps = Math.max(2, Math.ceil(dist / 12));
     for (let i = 1; i < steps; i += 1) {
       const t = i / steps;
-      if (this.pointInObstacle(x1 + dx * t, y1 + dy * t, pad)) {
+      if (isBlockedAt(x1 + dx * t, y1 + dy * t)) {
         return false;
       }
     }
@@ -4515,7 +4535,12 @@ export class GameSimulation {
   }
 
   private computePlayerFlowField(): Int16Array | null {
-    if (this.state.obstacles.length === 0) return null;
+    const hasProps =
+      this.state.breakables.length > 0 ||
+      this.state.decorProps.length > 0 ||
+      this.state.fountain !== null ||
+      this.state.enemies.some((e) => e.dormant);
+    if (this.state.obstacles.length === 0 && !hasProps) return null;
     const blocked = new Uint8Array(LAYOUT_COLS * LAYOUT_ROWS);
     for (let r = 0; r < LAYOUT_ROWS; r += 1) {
       const y0 = (r + 1) * CELL_SIZE;
@@ -4530,6 +4555,22 @@ export class GameSimulation {
           }
         }
       }
+    }
+    const markWorldCellBlocked = (wx: number, wy: number): void => {
+      const cell = this.worldToCell(wx, wy);
+      blocked[cell.row * LAYOUT_COLS + cell.col] = 1;
+    };
+    for (const prop of this.state.decorProps) {
+      markWorldCellBlocked(prop.x, prop.y);
+    }
+    for (const br of this.state.breakables) {
+      markWorldCellBlocked(br.x, br.y + 4);
+    }
+    for (const enemy of this.state.enemies) {
+      if (enemy.dormant) markWorldCellBlocked(enemy.x, enemy.y + 4);
+    }
+    if (this.state.fountain) {
+      markWorldCellBlocked(this.state.fountain.x, this.state.fountain.y + 6);
     }
 
     const dist = new Int16Array(LAYOUT_COLS * LAYOUT_ROWS).fill(-1);
@@ -4650,8 +4691,8 @@ export class GameSimulation {
     const p = this.state.player;
     // Check the whole body (not just a thin line) so big monsters don't scrape along blocks.
     const movePad = Math.min(enemy.radius + 2, 26);
-    const hasMoveLOS = this.hasClearLine(enemy.x, enemy.y, p.x, p.y, movePad);
-    const hasShotLOS = this.hasClearLine(enemy.x, enemy.y, p.x, p.y, 12);
+    const hasMoveLOS = this.hasClearLine(enemy.x, enemy.y, p.x, p.y, movePad, true);
+    const hasShotLOS = this.hasClearLine(enemy.x, enemy.y, p.x, p.y, 12, false);
     const stuck = (this.stuckTimers.get(enemy.id) ?? 0) > 0.25;
     if (hasMoveLOS && !stuck) {
       return { dirX: rawDirX, dirY: rawDirY, hasMoveLOS: true, hasShotLOS };
@@ -4667,7 +4708,7 @@ export class GameSimulation {
     const lookAhead = this.pickBestNeighborCell(distGrid, next.col, next.row, enemy.x, enemy.y);
     if (lookAhead) {
       const nextCenter = this.cellCenterWorld(lookAhead.col, lookAhead.row);
-      if (this.hasClearLine(enemy.x, enemy.y, nextCenter.x, nextCenter.y, Math.min(enemy.radius + 2, 26))) {
+      if (this.hasClearLine(enemy.x, enemy.y, nextCenter.x, nextCenter.y, Math.min(enemy.radius + 2, 26), true)) {
         target = nextCenter;
       }
     }

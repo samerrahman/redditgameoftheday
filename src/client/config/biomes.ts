@@ -282,14 +282,13 @@ export const BIOMES: readonly FloorBiome[] = [
   {
     id: 'sky',
     name: 'Sky Kingdom',
-    floor: { sheet: 'sky', frames: ['floor_0', 'floor_1', 'floor_2', 'floor_3', 'floor_4'], accents: ['floor_5'] },
+    floor: { sheet: 'sky', frames: ['floor_0', 'floor_1', 'floor_2', 'floor_3', 'floor_4'] },
     walls: { sheet: 'sky', top: ['wall_top_0', 'wall_top_1', 'wall_top_2'], side: ['wall_side_0', 'wall_side_1', 'wall_side_2'] },
     monsters: 'sky',
     floorTint: 0xffffff,
     wallTint: 0xffffff,
     ambientBg: 0x8fd0ff,
     decor: [
-      { sheet: 'sky', frames: ['rainbow_top', 'rainbow_bottom'], weight: 2 },
       { sheet: 'sky', frames: ['balloon_top', 'balloon_bottom'], weight: 2 },
       { sheet: 'sky', frames: ['cloud'], weight: 3, flat: true },
       { sheet: 'sky', frames: ['harp'], weight: 2 },

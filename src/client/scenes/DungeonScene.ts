@@ -2089,19 +2089,27 @@ export class DungeonScene extends Phaser.Scene {
         spr.setVisible(false);
         continue;
       }
+      const showGroundTarget =
+        blast.kind === 'arrow_rain' ||
+        blast.kind === 'icicle' ||
+        blast.kind === 'ice_mortar' ||
+        blast.kind === 'arcane_rune' ||
+        blast.kind === 'tank_shell';
       this.drawBlastDecor(teleG, blast, progress, state.elapsedTime);
-      drawPixelBrackets(
-        teleG,
-        blast.x,
-        blast.y,
-        Math.round(blast.radius * 0.72),
-        12,
-        stroke,
-        blast.friendly ? 0.52 : 0.72,
-      );
-      teleG.fillStyle(stroke, 0.85);
-      teleG.fillRect(snapPx(blast.x) - 1, snapPx(blast.y) - 4, 3, 9);
-      teleG.fillRect(snapPx(blast.x) - 4, snapPx(blast.y) - 1, 9, 3);
+      if (showGroundTarget) {
+        drawPixelBrackets(
+          teleG,
+          blast.x,
+          blast.y,
+          Math.round(blast.radius * 0.72),
+          12,
+          stroke,
+          blast.friendly ? 0.52 : 0.72,
+        );
+        teleG.fillStyle(stroke, 0.85);
+        teleG.fillRect(snapPx(blast.x) - 1, snapPx(blast.y) - 4, 3, 9);
+        teleG.fillRect(snapPx(blast.x) - 4, snapPx(blast.y) - 1, 9, 3);
+      }
 
       spr.setRotation(0);
       if (blast.kind === 'decoy_mine') {
@@ -2176,7 +2184,6 @@ export class DungeonScene extends Phaser.Scene {
         g.fillStyle(0xd8b4fe, 0.5 + 0.5 * progress);
         g.fillRect(snapPx(cx + Math.cos(a) * r) - 3, snapPx(cy + Math.sin(a) * r) - 3, 6, 6);
       }
-      drawPixelBrackets(g, cx, cy, Math.round(blast.radius * 0.72), 12, 0xa770d6, 0.45 + 0.45 * progress);
     } else if (blast.kind === 'arrow_rain' || blast.kind === 'icicle') {
       if (progress < 0.55) return;
       const fall = (progress - 0.55) / 0.45;
@@ -2228,15 +2235,15 @@ export class DungeonScene extends Phaser.Scene {
         spr.play(`fx_${prefix}`);
         this.lobSprites.set(lob.id, spr);
       }
-      const color =
-        lob.kind === 'spore_pod' ? 0x4eab5b : lob.kind === 'snowball' ? 0x9edbf7 : lob.kind === 'rock' ? 0xd49562 : 0xe04f44;
-      const ltx = snapPx(lob.tx);
-      const lty = snapPx(lob.ty);
-      teleG.fillStyle(color, 0.85);
-      teleG.fillRect(ltx - 6, lty - 6, 3, 3);
-      teleG.fillRect(ltx + 3, lty - 6, 3, 3);
-      teleG.fillRect(ltx - 6, lty + 3, 3, 3);
-      teleG.fillRect(ltx + 3, lty + 3, 3, 3);
+      if (lob.kind === 'shell') {
+        const ltx = snapPx(lob.tx);
+        const lty = snapPx(lob.ty);
+        teleG.fillStyle(0xe04f44, 0.85);
+        teleG.fillRect(ltx - 6, lty - 6, 3, 3);
+        teleG.fillRect(ltx + 3, lty - 6, 3, 3);
+        teleG.fillRect(ltx - 6, lty + 3, 3, 3);
+        teleG.fillRect(ltx + 3, lty + 3, 3, 3);
+      }
       drawPixelShadow(shadowG, gx, gy + 8, 9 + 4 * (1 - lift / Math.max(1, lob.peak)), 3, 0.3);
       const vx = lob.tx - lob.sx;
       const vy = lob.ty - lob.sy - lob.peak * 4 * (1 - 2 * u);
@@ -2426,14 +2433,6 @@ export class DungeonScene extends Phaser.Scene {
           Math.max(6, enemy.radius * 0.36 * popMult * shadowMult * (1 + airborne / 110)),
           shadowAlpha,
         );
-        drawPixelBrackets(fxG, enemy.targetX, enemy.targetY, 18, 9, 0xe04f44, 0.8);
-        const tx = snapPx(enemy.targetX);
-        const ty = snapPx(enemy.targetY);
-        fxG.fillStyle(0xe04f44, 0.85);
-        fxG.fillRect(tx - 6, ty - 6, 3, 3);
-        fxG.fillRect(tx + 3, ty - 6, 3, 3);
-        fxG.fillRect(tx - 6, ty + 3, 3, 3);
-        fxG.fillRect(tx + 3, ty + 3, 3, 3);
       }
 
       let scaleX = scale;

@@ -160,27 +160,27 @@ const LAYOUT_TEMPLATE_GROUPS: Record<
     [[2, 1], [7, 3]],
   ],
   diagonal: [
-    [[2, 1], [3, 2], [6, 3], [7, 4]],
+    [[2, 1], [6, 3], [7, 4]],
     [[1, 1], [3, 2], [6, 4]],
     [[2, 2], [3, 3], [7, 1]],
     [[2, 4], [6, 2], [7, 1]],
   ],
   cover_bar: [
     [[2, 1], [3, 1], [7, 3]],
-    [[2, 2], [2, 3], [7, 1], [6, 4]],
+    [[2, 2], [2, 3], [7, 1]],
     [[3, 1], [3, 2], [7, 4]],
     [[2, 4], [3, 4], [7, 2]],
   ],
   l_cover: [
-    [[2, 1], [3, 1], [2, 2], [7, 4]],
-    [[6, 1], [7, 1], [7, 2], [2, 3]],
-    [[2, 3], [2, 4], [3, 4], [7, 1]],
+    [[2, 1], [3, 1], [7, 4]],
+    [[6, 1], [7, 1], [2, 3]],
+    [[2, 3], [2, 4], [7, 1]],
     [[6, 1], [7, 1], [7, 2]],
   ],
   staggered: [
     [[2, 1], [6, 2], [3, 4]],
-    [[1, 1], [6, 1], [3, 3], [8, 4]],
-    [[3, 1], [7, 2], [2, 3], [6, 4]],
+    [[1, 1], [6, 1], [8, 4]],
+    [[3, 1], [7, 2], [2, 3]],
     [[2, 2], [7, 1], [6, 4]],
   ],
 };
@@ -299,7 +299,7 @@ export function buildObstacles(rng: SeededRng, layout: RoomLayoutId, roomIndex: 
 
   let cells: Array<[number, number]> = [];
   if (layout === 'scatter') {
-    const target = rng.int(1, 5);
+    const target = rng.int(1, 3);
     const pool = rng.shuffle(listFreeInteriorCells());
     for (const [i, j] of pool) {
       if (cells.length >= target) break;
@@ -316,20 +316,10 @@ export function buildObstacles(rng: SeededRng, layout: RoomLayoutId, roomIndex: 
       flipX ? LAYOUT_COLS - 1 - bi : bi,
       flipY ? LAYOUT_ROWS - 1 - bj : bj,
     ]);
-    // Randomly add or trim 1 block for extra room-to-room variety.
-    const roll = rng.next();
-    if (roll < 0.28 && transformed.length > 2) {
+    // Trim a block sometimes for extra breathing room without adding extra clutter.
+    if (rng.next() < 0.3 && transformed.length > 2) {
       const dropIdx = rng.int(0, transformed.length - 1);
       transformed.splice(dropIdx, 1);
-    } else if (roll > 0.72 && transformed.length < 4) {
-      const existing = new Set(transformed.map(([x, y]) => `${x},${y}`));
-      const extraPool = rng.shuffle(listFreeInteriorCells()).filter(([x, y]) => !existing.has(`${x},${y}`));
-      for (const cand of extraPool) {
-        if (areObstaclesValid([...transformed, cand])) {
-          transformed.push(cand);
-          break;
-        }
-      }
     }
     for (const cand of transformed) {
       const next: Array<[number, number]> = [...cells, cand];
@@ -864,7 +854,8 @@ function buildDecorProps(
     }))
     .filter((spot) => blocked.every((b) => Math.hypot(b.x - spot.x, b.y - spot.y) >= 64));
   if (candidates.length === 0) return [];
-  const count = Math.min(candidates.length, roomType === 'boss' ? rng.int(0, 1) : rng.int(0, 3));
+  const maxProps = roomType === 'boss' || bp.obstacles.length >= 2 ? 1 : 2;
+  const count = Math.min(candidates.length, rng.int(0, maxProps));
   const picked = rng.shuffle(candidates).slice(0, count);
   return picked.map((spot, idx) => ({
     id: roomIndex * 100 + idx,
