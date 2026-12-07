@@ -1109,7 +1109,7 @@ export class DungeonScene extends Phaser.Scene {
         }
         const shadow = this.add.image(prop.x, prop.y + 18, 'dungeon', 'shadow_lg').setScale(PIXEL_SCALE).setAlpha(0.65);
         container.add(shadow);
-        const propDepth = yDepth(prop.y + 18);
+        const propDepth = yDepth(prop.y + 24);
         decor.frames.forEach((frame, i) => {
           const y = prop.y - (decor.frames.length - 1 - i) * tileSize;
           const img = this.add

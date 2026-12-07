@@ -1289,7 +1289,7 @@ export class GameSimulation {
       }
     }
 
-    this.clampToArena(p);
+    this.clampToArena(p, p.radius, 4);
   }
 
   private resolveAimDirection(input: InputFrame): { x: number; y: number } {
@@ -1832,7 +1832,7 @@ export class GameSimulation {
         if (Math.abs(p.x - haz.x) <= halfW && Math.abs(p.y - haz.y) <= halfH) {
           p.x += haz.dirX * 135 * dt;
           p.y += haz.dirY * 135 * dt;
-          this.clampToArena(p);
+          this.clampToArena(p, p.radius, 4);
         }
         for (const enemy of s.enemies) {
           if (enemy.spawnShieldTimer > 0 || enemy.archetype === 'boss') continue;
@@ -4222,7 +4222,7 @@ export class GameSimulation {
       for (const door of s.doors) {
         const hitDoor =
           door.dir === 'north'
-            ? Math.abs(p.x - ARENA_W / 2) <= 26 && p.y - p.radius <= PLAY_MIN_Y + 2
+            ? Math.abs(p.x - ARENA_W / 2) <= 26 && p.y <= PLAY_MIN_Y + 10
             : door.dir === 'south'
               ? Math.abs(p.x - ARENA_W / 2) <= 26 && p.y + Math.max(p.radius, 22) >= PLAY_MAX_Y - 2
               : door.dir === 'west'
@@ -4798,10 +4798,10 @@ export class GameSimulation {
       pushCircle(ped.x, ped.y + 8, 13);
     }
     for (const prop of s.decorProps) {
-      const left = prop.x - 24;
-      const right = prop.x + 24;
-      const top = PLAY_MIN_Y;
-      const bottom = prop.y + 18;
+      const left = prop.x - 22;
+      const right = prop.x + 22;
+      const top = prop.y + 10;
+      const bottom = prop.y + 22;
       const cx = Math.max(left, Math.min(right, body.x));
       const cy = Math.max(top, Math.min(bottom, body.y));
       const dx = body.x - cx;
@@ -4812,7 +4812,7 @@ export class GameSimulation {
         body.x = cx + (dx / d) * radius;
         body.y = cy + (dy / d) * radius;
       } else {
-        body.y = bottom + radius;
+        body.y = body.y - top < bottom - body.y ? top - radius : bottom + radius;
       }
     }
   }
@@ -4820,10 +4820,10 @@ export class GameSimulation {
   private pointInDecorProp(x: number, y: number, pad: number): boolean {
     return this.state.decorProps.some(
       (prop) =>
-        x > prop.x - 24 - pad &&
-        x < prop.x + 24 + pad &&
-        y > PLAY_MIN_Y - pad &&
-        y < prop.y + 18 + pad,
+        x > prop.x - 22 - pad &&
+        x < prop.x + 22 + pad &&
+        y > prop.y + 10 - pad &&
+        y < prop.y + 22 + pad,
     );
   }
 
@@ -4863,11 +4863,16 @@ export class GameSimulation {
     );
   }
 
-  private clampToArena(entity: { x: number; y: number; radius?: number }, pad?: number): void {
+  private clampToArena(
+    entity: { x: number; y: number; radius?: number },
+    pad?: number,
+    topPad?: number,
+  ): void {
     const r = pad ?? entity.radius ?? 14;
+    const minTop = topPad ?? r;
     const botPad = Math.max(r, 22);
     entity.x = Math.max(PLAY_MIN_X + r, Math.min(PLAY_MAX_X - r, entity.x));
-    entity.y = Math.max(PLAY_MIN_Y + r, Math.min(PLAY_MAX_Y - botPad, entity.y));
+    entity.y = Math.max(PLAY_MIN_Y + minTop, Math.min(PLAY_MAX_Y - botPad, entity.y));
   }
 
   private beginPlayerDeath(): void {

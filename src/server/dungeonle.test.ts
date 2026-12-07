@@ -2816,11 +2816,22 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
     const prop = sim.state.decorProps[0]!;
     const p = sim.state.player;
     p.x = prop.x;
-    p.y = prop.y;
+    p.y = prop.y + 16;
     sim.step(idleInput());
     assert.ok(
-      p.y >= prop.y + 18 + p.radius - 0.5 || Math.abs(p.x - prop.x) >= 24 + p.radius - 0.5,
-      `player must be pushed out of solid north-wall decor prop (got x=${p.x}, y=${p.y})`,
+      p.y >= prop.y + 22 + p.radius - 0.5 ||
+        p.y <= prop.y + 10 - p.radius + 0.5 ||
+        Math.abs(p.x - prop.x) >= 22 + p.radius - 0.5,
+      `player must be pushed out of solid north-wall decor prop base (got x=${p.x}, y=${p.y})`,
+    );
+
+    // Player can also walk behind north-wall items without getting pushed away.
+    p.x = prop.x;
+    p.y = PLAY_MIN_Y + 6;
+    sim.step(idleInput());
+    assert.ok(
+      Math.abs(p.x - prop.x) < 1 && Math.abs(p.y - (PLAY_MIN_Y + 6)) < 1,
+      `player should walk cleanly behind back-wall item (got x=${p.x}, y=${p.y})`,
     );
   });
 
