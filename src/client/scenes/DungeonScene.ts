@@ -695,6 +695,11 @@ export class DungeonScene extends Phaser.Scene {
       }
     }
 
+    define('boss_slime_crouch', ['boss_slime_run_0'], 10, 0, 'bosses');
+    define('boss_slime_air_up', ['boss_slime_run_1'], 10, 0, 'bosses');
+    define('boss_slime_air_down', ['boss_slime_run_2'], 10, 0, 'bosses');
+    define('boss_slime_splat', ['boss_slime_run_3'], 10, 0, 'bosses');
+
     define('monster_mimic_wake', [0, 1, 2, 3].map((i) => `mimic_wake_${i}`), 8, 0, 'monsters');
     define('arrow_fly', ['arrow_0', 'arrow_1'], 14, -1, 'monsters');
     define('ember_dart_fly', ['ember_dart_0', 'ember_dart_1'], 14, -1, 'monsters');
@@ -2532,7 +2537,7 @@ export class DungeonScene extends Phaser.Scene {
         .setAlpha(alpha)
         .setFlipX(state.player.x < enemy.x);
 
-      const animKey = this.pickEnemyAnim(enemy, themeKey);
+      const animKey = this.pickEnemyAnim(enemy, themeKey, fx.lastAttackKind, inState);
       spr.anims.timeScale = isBossLeapTelegraph ? 1.85 : isBossLeapAir ? 1.35 : 1;
       spr.play(animKey, true);
 
@@ -2889,10 +2894,27 @@ export class DungeonScene extends Phaser.Scene {
     return PIXEL_SCALE;
   }
 
-  private pickEnemyAnim(enemy: EnemyEntity, themeKey?: ThemeKey): string {
+  private pickEnemyAnim(
+    enemy: EnemyEntity,
+    themeKey?: ThemeKey,
+    lastAttackKind?: string,
+    inState = 0,
+  ): string {
     if (enemy.archetype === 'boss') {
       const bossSkin = this.getEnemySkin(enemy);
       const base = `boss_${bossSkin}`;
+      if (bossSkin === 'slime') {
+        if (enemy.attackKind === 'boss_leap' && enemy.state === 'telegraph') {
+          return 'boss_slime_crouch';
+        }
+        if (enemy.leapZ > 0) {
+          const u = 1 - Math.max(0, enemy.stateTimer) / Math.max(0.01, enemy.leapDuration);
+          return u < 0.55 ? 'boss_slime_air_up' : 'boss_slime_air_down';
+        }
+        if (enemy.state === 'recover' && lastAttackKind === 'boss_leap' && inState < 0.22) {
+          return 'boss_slime_splat';
+        }
+      }
       if (enemy.attackKind === 'boss_leap') {
         if (enemy.state === 'telegraph') return `${base}_run`;
         if (enemy.state === 'attack') {

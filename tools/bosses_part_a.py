@@ -234,34 +234,30 @@ def build_slime() -> dict[str, Image.Image]:
         x1 = min(29, int(round(cx + w_half)))
 
         # Grounded puddle outer silhouettes scale inversely with vertical stretch;
-        # airborne frames omit ground pooling entirely.
-        if not airborne:
-            if pool_level == 2:
-                c.ellipse(max(1, x0 - 1), bot_y - 2, min(30, x0 + 3), bot_y, "s")
-                c.ellipse(max(1, x1 - 3), bot_y - 2, min(30, x1 + 1), bot_y, "s")
-            elif pool_level >= 3:
-                c.ellipse(max(1, x0 - 2), bot_y - 3, min(30, x0 + 4), bot_y, "s")
-                c.ellipse(max(1, x1 - 4), bot_y - 3, min(30, x1 + 2), bot_y, "s")
+        # airborne frames are pure circular/oval blobs with zero ground puddle.
+        if not airborne and pool_level >= 3:
+            c.ellipse(max(1, x0 - 1), bot_y - 2, min(30, x0 + 3), bot_y, "s")
+            c.ellipse(max(1, x1 - 3), bot_y - 2, min(30, x1 + 1), bot_y, "s")
 
         # Main dome: shadow shell -> emerald mid -> top-center lit dome
         c.ellipse(x0, top_y, x1, bot_y, "s")
 
         if not airborne:
-            # Flatten bottom base into ground-contact skirt scaled by pool_level
+            # Ground-contact flattening scales gently with squash (no protruding saucer on idle/tall)
             if pool_level == 0:
-                c.hline(x0 + 2, x1 - 2, bot_y, "s")
+                pass
+            elif pool_level == 1:
+                c.hline(x0 + 6, x1 - 6, bot_y, "s")
+            elif pool_level == 2:
+                c.hline(x0 + 3, x1 - 3, bot_y, "s")
             else:
-                c.hline(max(1, x0 - (pool_level - 1)), min(30, x1 + (pool_level - 1)), bot_y, "s")
+                c.hline(max(1, x0 - 1), min(30, x1 + 1), bot_y, "s")
 
         c.ellipse(x0 + 1, top_y, x1 - 1, bot_y - 1, "d")
 
-        if not airborne:
-            if pool_level == 2:
-                c.ellipse(max(2, x0), bot_y - 2, min(29, x0 + 2), bot_y - 1, "d")
-                c.ellipse(max(2, x1 - 2), bot_y - 2, min(29, x1), bot_y - 1, "d")
-            elif pool_level >= 3:
-                c.ellipse(max(2, x0 - 1), bot_y - 2, min(29, x0 + 3), bot_y - 1, "d")
-                c.ellipse(max(2, x1 - 3), bot_y - 2, min(29, x1 + 1), bot_y - 1, "d")
+        if not airborne and pool_level >= 3:
+            c.ellipse(max(2, x0), bot_y - 2, min(29, x0 + 2), bot_y - 1, "d")
+            c.ellipse(max(2, x1 - 2), bot_y - 2, min(29, x1), bot_y - 1, "d")
 
         # Midtone center dome (symmetric center-overhead)
         c.ellipse(x0 + 2, top_y + 1, x1 - 2, bot_y - 2, "m")
@@ -289,39 +285,36 @@ def build_slime() -> dict[str, Image.Image]:
         c.px(x0 + 3, top_y + 3, "l")
         c.px(x1 - 3, top_y + 3, "l")
 
-        # Grounded gelatinous puddle rim detail (omitted completely when airborne)
+        # Soft lower dome curvature / contact detail (omitted completely when airborne)
         if not airborne:
-            if pool_level == 0:
-                c.hline(x0 + 4, x1 - 4, bot_y - 1, "d")
-                c.hline(x0 + 5, x1 - 5, bot_y - 2, "m")
-            elif pool_level == 1:
-                c.hline(x0 + 1, x1 - 1, bot_y - 1, "d")
-                c.hline(x0 + 4, x1 - 4, bot_y - 2, "m")
+            if pool_level == 1:
+                c.hline(x0 + 5, x1 - 5, bot_y - 1, "d")
+                c.hline(x0 + 6, x1 - 6, bot_y - 2, "m")
             elif pool_level == 2:
+                c.hline(x0 + 3, x1 - 3, bot_y - 1, "d")
+                c.hline(x0 + 4, x1 - 4, bot_y - 2, "m")
+            elif pool_level >= 3:
                 c.hline(max(2, x0), min(29, x1), bot_y - 1, "d")
-                c.hline(x0 + 2, x1 - 2, bot_y - 2, "m")
-            else:
-                c.hline(max(2, x0 - 1), min(29, x1 + 1), bot_y - 1, "d")
-                c.hline(max(2, x0 + 1), min(29, x1 - 1), bot_y - 2, "m")
-        else:
-            # Clean rounded airborne belly bottom highlight (no puddle edge)
-            c.hline(x0 + 3, x1 - 3, bot_y - 2, "m")
+                c.hline(x0 + 1, x1 - 1, bot_y - 2, "m")
 
         # Translucent internal bubbles & soft submerged gelatinous depth
         # (Kept small, off-center, and un-outlined so nothing below the eyes ever reads as a mouth.)
         rel_y = min(bot_y - 4, top_y + 7 + bubble_dy)
         bx_l = max(x0 + 3, 7)
         bx_r = min(x1 - 3, 24)
-        # Soft internal jelly gradient pocket near bottom skirt (wide horizontal ripple, no oval hole)
+        # Soft internal jelly depth pocket near lower curve
         if not airborne:
-            c.hline(x0 + 5, x1 - 5, bot_y - 3, "t")
-            c.hline(x0 + 7, x1 - 7, bot_y - 2, "t")
+            c.hline(x0 + 6, x1 - 6, bot_y - 3, "t")
+            c.hline(x0 + 8, x1 - 8, bot_y - 2, "t")
             if surge >= 2:
-                c.hline(x0 + 6, x1 - 6, bot_y - 3, "c")
+                c.hline(x0 + 7, x1 - 7, bot_y - 3, "c")
                 c.px(14, bot_y - 2, "c")
                 c.px(17, bot_y - 2, "c")
         else:
-            c.hline(x0 + 3, x1 - 3, bot_y - 3, "t")
+            # Curved lower interior shade inside oval belly (no flat bar)
+            c.hline(14, 17, bot_y - 2, "t")
+            c.px(13, bot_y - 3, "t")
+            c.px(18, bot_y - 3, "t")
 
         # Rising translucent bubbles inside flanks
         if surge == 0:
@@ -395,15 +388,15 @@ def build_slime() -> dict[str, Image.Image]:
     # Run: compressed launch -> high airborne stretch -> forward bound -> heavy splat
     frames["run_0"] = make(13, 13, 29, bubble_dy=1, eye_mode="squint", pool_level=2)
     frames["run_1"] = make(
-        8, 4, 23, bubble_dy=-1, airborne=True,
-        droplets=[(9, 25, "l"), (9, 26, "m"), (22, 25, "l"), (22, 26, "m"), (15, 26, "c")],
+        9, 5, 24, bubble_dy=-1, airborne=True,
+        droplets=[(9, 26, "l"), (9, 27, "m"), (22, 26, "l"), (22, 27, "m"), (15, 27, "c")],
     )
     frames["run_2"] = make(
-        9, 6, 25, bubble_dy=0, airborne=True,
+        10, 7, 25, bubble_dy=0, airborne=True,
         droplets=[(8, 26, "m"), (23, 26, "m"), (15, 28, "t")],
     )
     frames["run_3"] = make(
-        14, 14, 29, bubble_dy=1, eye_mode="squint", pool_level=3,
+        14, 15, 29, bubble_dy=1, eye_mode="squint", pool_level=3,
         droplets=[(2, 22, "l"), (3, 23, "m"), (29, 22, "l"), (28, 23, "m")],
     )
 
