@@ -586,7 +586,9 @@ export class GameUIController {
     this.lastScore = -1;
     // Hide leftovers from the previous run (e.g. a boss bar still showing when you died).
     this.hudBossBar.hidden = true;
-    this.sim.startNewRun(this.utcDate, this.profile);
+    this.sim.startNewRun(this.utcDate, this.profile, {
+      ignoreDailyWeaponRule: this.isLocalPlaytest(),
+    });
     this.syncVisibility();
     this.syncHud();
   }
@@ -629,6 +631,10 @@ export class GameUIController {
     this.input.setGameActive(playing, this.shopOpen);
   }
 
+  private isLocalPlaytest(): boolean {
+    return typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  }
+
   private lookOfProfile(): HeroLook {
     return {
       costume: this.profile.equippedCostume,
@@ -644,7 +650,7 @@ export class GameUIController {
 
     this.startDate.textContent = this.utcDate;
     this.startModifier.textContent = modifier.banner;
-    this.startDailyRule.textContent = rule.label;
+    this.startDailyRule.textContent = this.isLocalPlaytest() ? 'Any Weapon' : rule.label;
     this.startStreak.textContent = `${this.profile.streak}`;
     this.startTitle.textContent = title;
     this.renderRankBadge(tier);
@@ -845,7 +851,7 @@ export class GameUIController {
           this.showToast(msg);
         },
       },
-      this.utcDate,
+      this.isLocalPlaytest() ? undefined : this.utcDate,
     );
   }
 

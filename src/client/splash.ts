@@ -19,9 +19,10 @@ async function initSplash(): Promise<void> {
   const modifier = getDailyModifier(utcDate);
   const rule = getDailyRule(utcDate);
 
+  const isLocalPlaytest = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   setText('splash-date', utcDate);
   setText('splash-modifier', modifier.banner);
-  setText('splash-daily-rule', rule.label);
+  setText('splash-daily-rule', isLocalPlaytest ? 'Any Weapon' : rule.label);
 
   const playButton = document.getElementById('play-button');
   if (playButton) {

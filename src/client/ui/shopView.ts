@@ -148,7 +148,9 @@ export function renderShopView(
 type RunFn = (req: ShopActionRequest, successMsg?: string) => Promise<void>;
 
 function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HTMLElement {
-  const dailyRule = utcDate ? getDailyRule(utcDate) : null;
+  const isLocalPlaytest =
+    typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const dailyRule = utcDate && !isLocalPlaytest ? getDailyRule(utcDate) : null;
   const wrap = el('div', 'weapons-panel');
 
   const grid = el('div', 'weapon-grid');
