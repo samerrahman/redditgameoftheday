@@ -2354,11 +2354,15 @@ export class GameSimulation {
     ttl = 2.4,
     opts: { homing?: number; homingTime?: number; pierce?: boolean; damageMult?: number } = {},
   ): void {
+    const spawnOffset =
+      enemy.archetype === 'boss'
+        ? Math.round(enemy.radius * 0.62)
+        : Math.round(enemy.radius * 0.78);
     this.state.projectiles.push({
       id: this.nextEntityId++,
       friendly: false,
-      x: enemy.x + Math.cos(angle) * (enemy.radius + 6),
-      y: enemy.y + Math.sin(angle) * (enemy.radius + 6),
+      x: enemy.x + Math.cos(angle) * spawnOffset,
+      y: enemy.y + Math.sin(angle) * spawnOffset,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       radius,

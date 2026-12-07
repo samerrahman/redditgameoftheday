@@ -1550,6 +1550,7 @@ export class DungeonScene extends Phaser.Scene {
     this.drawTelegraphs(teleG, state);
     this.syncAfterimages(state);
     this.syncEnemies(shadowG, fxG, state);
+    this.drawProjectileTelegraphs(fxG, state);
     this.syncPlayer(shadowG, fxG, state);
     this.syncProjectiles(shadowG, fxG, state);
     this.drawDebris(shadowG, fxG, state);
@@ -2369,6 +2370,106 @@ export class DungeonScene extends Phaser.Scene {
     }
   }
 
+  /** Renders crisp charge orbs, converging pinch motes, and release glints before ranged shots fire. */
+  private drawProjectileTelegraphs(fxG: Phaser.GameObjects.Graphics, state: GameState): void {
+    const directionalKinds = new Set([
+      'arcane_bolt',
+      'shoot_arrow',
+      'arrow_volley',
+      'imp_dart',
+      'shade_fan',
+      'tank_burst',
+      'coin_spit',
+      'shoot',
+    ]);
+    const radialKinds = new Set(['shade_ring', 'ember_nova', 'arcane_ring', 'boss_radial']);
+
+    for (const enemy of state.enemies) {
+      if (enemy.dormant) continue;
+      const isBoss = enemy.archetype === 'boss';
+      const spawnOffset = isBoss ? Math.round(enemy.radius * 0.62) : Math.round(enemy.radius * 0.78);
+      const isNovaCharge = enemy.state === 'attack' && enemy.attackKind === 'blink_nova';
+
+      if (enemy.state === 'telegraph' && directionalKinds.has(enemy.attackKind)) {
+        const t = 1 - Math.max(0, Math.min(1, enemy.stateTimer / Math.max(0.01, enemy.telegraphDuration)));
+        const col =
+          enemy.attackKind === 'arcane_bolt' || enemy.attackKind === 'shade_fan'
+            ? 0xc084fc
+            : enemy.attackKind === 'shoot_arrow' || enemy.attackKind === 'arrow_volley' || enemy.attackKind === 'shoot'
+              ? 0xfef08a
+              : 0xfbbf24;
+        const cos = Math.cos(enemy.aimAngle);
+        const sin = Math.sin(enemy.aimAngle);
+        const mx = snapPx(enemy.x + cos * spawnOffset);
+        const my = snapPx(enemy.y + sin * spawnOffset);
+
+        // Growing pixel charge orb anchored right where the shot leaves the sprite.
+        const maxSize = isBoss ? 9 : 6;
+        const orbSize = Math.max(3, Math.round(3 + (maxSize - 3) * t));
+        const half = Math.floor(orbSize / 2);
+        fxG.fillStyle(col, 0.5 + 0.45 * t);
+        fxG.fillRect(mx - half, my - half, orbSize, orbSize);
+        fxG.fillStyle(0xffffff, 0.7 + 0.3 * t);
+        fxG.fillRect(mx - 1, my - 1, 3, 3);
+
+        // 3 converging pinch motes collapsing into the charge orb to cue release timing.
+        const pinchR = 18 * (1 - t);
+        if (pinchR >= 2) {
+          for (let i = 0; i < 3; i += 1) {
+            const ang = enemy.aimAngle + ((i - 1) * Math.PI * 2) / 3 + t * 2.4;
+            const px = snapPx(mx + Math.cos(ang) * pinchR);
+            const py = snapPx(my + Math.sin(ang) * pinchR);
+            fxG.fillStyle(i === 1 ? 0xffffff : col, 0.7 + 0.3 * t);
+            fxG.fillRect(px - 1, py - 1, 3, 3);
+          }
+        }
+
+        // Imminent-release star cross + two short forward aim pips right before firing.
+        if (t > 0.68) {
+          const flash = ((t - 0.68) / 0.32) * 0.95;
+          const arm = isBoss ? 8 : 6;
+          fxG.fillStyle(0xffffff, Math.min(1, flash));
+          fxG.fillRect(mx - arm, my - 1, arm * 2 + 1, 2);
+          fxG.fillRect(mx - 1, my - arm, 2, arm * 2 + 1);
+          for (const distAhead of [10, 20]) {
+            const ax = snapPx(mx + cos * distAhead);
+            const ay = snapPx(my + sin * distAhead);
+            fxG.fillStyle(col, 0.85);
+            fxG.fillRect(ax - 1, ay - 1, 3, 3);
+          }
+        }
+      } else if (isNovaCharge || (enemy.state === 'telegraph' && radialKinds.has(enemy.attackKind))) {
+        const dur = isNovaCharge ? 0.5 : Math.max(0.01, enemy.telegraphDuration);
+        const t = 1 - Math.max(0, Math.min(1, enemy.stateTimer / dur));
+        const col =
+          enemy.attackKind === 'ember_nova'
+            ? 0xfbbf24
+            : enemy.attackKind === 'boss_radial'
+              ? 0x4eab5b
+              : 0xc084fc;
+        const cx = snapPx(enemy.x);
+        const cy = snapPx(enemy.y);
+        const collapseR = spawnOffset + 24 * (1 - t);
+
+        // 8 rotating converging sparks around the boss collapsing inward until the nova fires.
+        for (let i = 0; i < 8; i += 1) {
+          const ang = (i * Math.PI) / 4 + t * 1.8;
+          const sx = snapPx(cx + Math.cos(ang) * collapseR);
+          const sy = snapPx(cy + Math.sin(ang) * collapseR);
+          fxG.fillStyle(i % 2 === 0 ? 0xffffff : col, 0.55 + 0.45 * t);
+          fxG.fillRect(sx - 1, sy - 1, 3, 3);
+        }
+
+        if (t > 0.7) {
+          const arm = isBoss ? 10 : 7;
+          fxG.fillStyle(0xffffff, 0.9);
+          fxG.fillRect(cx - arm, cy - 1, arm * 2 + 1, 2);
+          fxG.fillRect(cx - 1, cy - arm, 2, arm * 2 + 1);
+        }
+      }
+    }
+  }
+
   private syncAfterimages(state: GameState): void {
     const heroAsset = getHeroAsset(state.player.costume);
     const facingLeft = state.player.facingX < -0.1;
@@ -2652,9 +2753,11 @@ export class DungeonScene extends Phaser.Scene {
     } else if (kind === 'boss_leap' || kind === 'drop_bomb') {
       this.fxParticles.burst(enemy.x, enemy.y + enemy.radius * 0.7, [0xe7d8c5, colors.main], 10, 160, { ttl: 0.4, size: 4 });
     } else {
-      // Casting / firing: a muzzle flash toward the target.
-      const mx = enemy.x + aimX * enemy.radius;
-      const my = enemy.y + aimY * enemy.radius;
+      // Casting / firing: a muzzle flash aligned with projectile spawn offset.
+      const spawnOffset =
+        enemy.archetype === 'boss' ? enemy.radius * 0.62 : enemy.radius * 0.78;
+      const mx = enemy.x + aimX * spawnOffset;
+      const my = enemy.y + aimY * spawnOffset;
       this.fxParticles.burst(mx, my, [colors.hot, colors.main, 0xffffff], 10, 300, { shape: 'spark', angle: enemy.aimAngle, spread: 0.9, ttl: 0.25 });
     }
   }
@@ -2664,7 +2767,10 @@ export class DungeonScene extends Phaser.Scene {
     if (this.prefersReducedMotion() || this.frameDt <= 0) return;
     fx.trailCd -= this.frameDt;
     if (fx.trailCd > 0) return;
-    if (enemy.state === 'telegraph') {
+    const charging =
+      enemy.state === 'telegraph' ||
+      (enemy.state === 'attack' && enemy.attackKind === 'blink_nova');
+    if (charging) {
       // Energy gathering inward.
       fx.trailCd = 0.06;
       const a = Math.random() * Math.PI * 2;

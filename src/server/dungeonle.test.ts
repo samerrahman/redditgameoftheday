@@ -1840,6 +1840,12 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     assert.ok(boss.stateTimer >= 1.2, 'Arch-Mage should be exhausted after its nova');
     const ring = sim.state.projectiles.filter((p) => !p.friendly);
     assert.ok(ring.length >= 8 && ring.length < 12, 'the nova ring always leaves a gap to slip through');
+    for (const p of ring) {
+      assert.ok(
+        Math.hypot(p.x - boss.x, p.y - boss.y) <= boss.radius * 0.75,
+        'boss projectiles should spawn close to the boss body rather than floating outside it',
+      );
+    }
 
     // Wall-blocked strafe reverses direction instead of pinning
     shooter.x = PLAY_MIN_X + shooter.radius;
