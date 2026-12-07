@@ -1762,11 +1762,15 @@ export class DungeonScene extends Phaser.Scene {
       this.fountainBottom.setFrame('tile_031');
     }
 
-    this.fountainLabel
-      ?.setPosition(f.x, f.y - 54)
-      .setText(active ? '+35% HP FOUNTAIN' : 'FOUNTAIN USED')
-      .setColor(active ? '#86efac' : '#94a3b8')
-      .setVisible(true);
+    if (active) {
+      this.fountainLabel
+        ?.setPosition(f.x, f.y - 54)
+        .setText('+35% HP FOUNTAIN')
+        .setColor('#86efac')
+        .setVisible(true);
+    } else {
+      this.fountainLabel?.setVisible(false);
+    }
   }
 
   private syncPortals(fxG: Phaser.GameObjects.Graphics, state: GameState): void {
