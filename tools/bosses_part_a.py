@@ -195,20 +195,19 @@ def _draw_crown_3pt(
 
 
 # ===========================================================================
-# 1. GIANT SLIME (12 colors)
+# 1. GIANT SLIME (11 colors) — matches normal slime emerald-seafoam & bright cream eyes
 # ===========================================================================
 SLIME_PAL = {
-    "s": "#183c34",  # deep emerald base shadow / pooled skirt
-    "d": "#286e4c",  # emerald mid-dark
-    "m": "#4eab5b",  # vibrant emerald midtone
-    "l": "#9ae66e",  # bright lime top-center highlight
-    "e": "#ebfad8",  # crisp specular / eye catchlight
-    "k": "#112b29",  # deep translucent cavity shadow
-    "t": "#258a7b",  # cool jade-teal inner depth / core halo
-    "c": "#5ef2b8",  # bioluminescent cyan-mint nucleus / bubble rim
-    "y": "#e6ff6b",  # volatile chartreuse attack glow / fierce eye flare
-    "b": "#73c98d",  # translucent inner bubble tint
-    "o": "#b8d4b0",  # muted green-tinted submerged bone speck
+    "s": "#1e473c",  # exact normal slime deep cool seafoam base shadow
+    "d": "#2b654a",  # smooth emerald-seafoam mid-dark
+    "m": "#3a8557",  # exact normal slime emerald midtone
+    "l": "#6db86c",  # exact normal slime soft sage-lime highlight
+    "e": "#cfe8b5",  # exact normal slime pale mint sheen / top eye pixel
+    "E": "#f0e6d2",  # exact normal slime warm cream eye fill
+    "t": "#225c4e",  # subtle translucent inner teal-emerald depth
+    "c": "#8fd6a0",  # subtle pale seafoam bubble highlight / attack energy
+    "y": "#f5eb9d",  # warm bright cream-gold flare for attack eyes/droplets
+    "o": "#b8ceb5",  # muted submerged bone speck
 }
 
 
@@ -319,7 +318,7 @@ def build_slime() -> dict[str, Image.Image]:
         # Rising translucent bubbles inside flanks
         if surge == 0:
             c.rect(bx_l, rel_y + 1, bx_l + 1, rel_y + 2, "t")
-            c.px(bx_l, rel_y + 1, "b")
+            c.px(bx_l, rel_y + 1, "c")
             c.px(bx_l + 1, rel_y - 1, "e")
             c.rect(bx_r - 1, rel_y, bx_r, rel_y + 1, "t")
             c.px(bx_r - 1, rel_y, "c")
@@ -335,36 +334,35 @@ def build_slime() -> dict[str, Image.Image]:
             c.px(x0 + 4, bot_y - 4, "c")
             c.px(x1 - 4, bot_y - 4, "c")
 
-        # Expressive boss eyes (centered cleanly on the face — ZERO mouth anywhere)
-        ey = min(bot_y - 5, top_y + max(5, (bot_y - top_y) // 2 - 2))
+        # Expressive boss eyes matching normal slime's dark-outlined bright cream eyes (ZERO mouth)
+        ey = min(bot_y - 6, top_y + max(5, (bot_y - top_y) // 2 - 2))
         if eye_mode == "squint":
-            c.hline(10, 13, ey, "#")
-            c.hline(18, 21, ey, "#")
-            c.px(11, ey - 1, "e")
-            c.px(20, ey - 1, "e")
+            c.hline(10, 13, ey + 1, "#")
+            c.hline(18, 21, ey + 1, "#")
+            c.px(11, ey, "E")
+            c.px(20, ey, "E")
         elif eye_mode == "glare":
-            # Fierce furrowed `\ /` boss eyes sloping down toward center
+            # Fierce furrowed `\ /` dark sockets with glowing bright cream-gold eyes
             c.rect(10, ey, 13, ey + 2, "#")
             c.rect(18, ey, 21, ey + 2, "#")
-            # Raise outer brow corner (`\   /` angle) and tuck inner top corner down
             c.px(10, ey - 1, "#")
             c.px(11, ey - 1, "#")
             c.px(21, ey - 1, "#")
             c.px(20, ey - 1, "#")
             c.px(13, ey, "m")
             c.px(18, ey, "m")
-            # Sharp glowing irises
-            c.px(11, ey + 1, "e" if surge >= 2 else "c")
+            c.px(11, ey + 1, "e" if surge >= 2 else "E")
             c.px(12, ey + 1, "y")
-            c.px(20, ey + 1, "e" if surge >= 2 else "c")
+            c.px(20, ey + 1, "e" if surge >= 2 else "E")
             c.px(19, ey + 1, "y")
         else:
-            c.rect(10, ey, 13, ey + 2, "#")
-            c.rect(18, ey, 21, ey + 2, "#")
-            c.px(11, ey, "e")
-            c.px(19, ey, "e")
-            c.px(10, ey + 2, "l")
-            c.px(21, ey + 2, "l")
+            # Iconic 3x4 dark-rimmed vertical eyes enclosing pale mint 'e' over warm cream 'E'
+            c.rect(10, ey, 12, ey + 3, "#")
+            c.rect(19, ey, 21, ey + 3, "#")
+            c.px(11, ey + 1, "e")
+            c.px(11, ey + 2, "E")
+            c.px(20, ey + 1, "e")
+            c.px(20, ey + 2, "E")
 
         if puff_ring:
             c.px(max(1, x0 - 1), bot_y - 3, "l")
