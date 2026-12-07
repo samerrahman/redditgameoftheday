@@ -488,6 +488,7 @@ export class GameSimulation {
   private lootRng: SeededRng;
   private attackSeq = 0;
   private lastHitProcSeq = -1;
+  private lastEmberAttackSeq = -1;
   private weapon: WeaponDef;
   private baseModifier: DailyModifier;
   private dailyRule: DailyRule;
@@ -550,6 +551,8 @@ export class GameSimulation {
     );
     this.roomMemory.clear();
     this.doorEntryLockTimer = 0;
+    this.lastHitProcSeq = -1;
+    this.lastEmberAttackSeq = -1;
     this.state = this.createFreshState(utcDate, profile, 'playing', ignoreRule);
     this.enterMapRoom(this.dungeonMap.startRoomId, 'none', null);
   }
@@ -1210,10 +1213,14 @@ export class GameSimulation {
     if (mem) mem.breakables = s.breakables.map((b) => ({ ...b, hitFlash: 0 }));
   }
 
-  private placeEmberPatch(x: number, y: number): void {
+  private placeEmberPatch(x: number, y: number, attackSeq?: number): void {
     const s = this.state;
     const emberLv = s.player.relics.ember_wake ?? 0;
     if (emberLv <= 0) return;
+    if (attackSeq !== undefined && attackSeq >= 0) {
+      if (this.lastEmberAttackSeq === attackSeq) return;
+      this.lastEmberAttackSeq = attackSeq;
+    }
     const pt = this.clampPoint(x, y, 12);
     s.firePatches.push({
       x: pt.x,
@@ -1444,7 +1451,7 @@ export class GameSimulation {
         if (killed) killCount += 1;
       }
       slashEffect.hitCount = hitCount;
-      if (firstHit) this.placeEmberPatch(firstHit.x, firstHit.y);
+      if (firstHit) this.placeEmberPatch(firstHit.x, firstHit.y, seq);
 
       for (const br of [...s.breakables]) {
         if (br.kind === 'chest') continue;
@@ -3681,7 +3688,7 @@ export class GameSimulation {
         proj.y + proj.radius > PLAY_MAX_Y
       ) {
         this.spawnParticles(proj.x, proj.y, hitColor, 4, 80);
-        if (emberShot) this.placeEmberPatch(proj.x, proj.y);
+        if (emberShot) this.placeEmberPatch(proj.x, proj.y, proj.attackSeq);
         continue;
       }
 
@@ -3689,7 +3696,7 @@ export class GameSimulation {
       const wallPad = Math.min(proj.radius, 10) * 0.5;
       if (this.pointInObstacle(proj.x, proj.y, wallPad) || this.pointInDecorProp(proj.x, proj.y, wallPad)) {
         this.spawnParticles(proj.x, proj.y, hitColor, 4, 80);
-        if (emberShot) this.placeEmberPatch(proj.x, proj.y);
+        if (emberShot) this.placeEmberPatch(proj.x, proj.y, proj.attackSeq);
         continue;
       }
 
@@ -3709,7 +3716,7 @@ export class GameSimulation {
               { arcUsed: false },
             );
             this.afterWeaponHits(1, killed ? 1 : 0, proj.angle, proj.damage, proj.x, proj.y, proj.attackSeq ?? -1);
-            this.placeEmberPatch(enemy.x, enemy.y);
+            this.placeEmberPatch(enemy.x, enemy.y, proj.attackSeq);
             if (!proj.pierce) {
               consumed = true;
               break;
@@ -3721,7 +3728,7 @@ export class GameSimulation {
             if (Math.hypot(br.x - proj.x, br.y - proj.y) <= br.radius + proj.radius) {
               this.damageBreakable(br, proj.damage);
               if (!proj.pierce || br.kind === 'chest') consumed = true;
-              if (consumed) this.placeEmberPatch(proj.x, proj.y);
+              if (consumed) this.placeEmberPatch(proj.x, proj.y, proj.attackSeq);
               break;
             }
           }

@@ -2883,4 +2883,25 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       }
     }
   });
+
+  void it('spawns only 1 Ember Wake patch per Scatter Staff shot', () => {
+    const profile = createDefaultProfile();
+    profile.ownedWeapons = ['longsword', 'scatter_staff'];
+    profile.equippedWeapon = 'scatter_staff';
+    const sim = new GameSimulation('2026-12-06', profile);
+    sim.startNewRun('2026-12-06', profile, { ignoreDailyWeaponRule: true });
+    sim.state.obstacles = [];
+    sim.state.hazards = [];
+    sim.state.breakables = [];
+    sim.state.decorProps = [];
+    sim.state.enemies = [];
+    sim.state.player.relics.ember_wake = 1;
+    sim.state.player.x = 320;
+    sim.state.player.y = 120;
+
+    // Fire 5-bolt spread straight up into the north wall so all 5 bolts impact within the same blast.
+    sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
+    stepFrames(sim, 30, () => idleInput());
+    assert.equal(sim.state.firePatches.length, 1, 'Scatter Staff should spawn only 1 Ember Wake per shot');
+  });
 });
