@@ -7,6 +7,8 @@ import type {
   PlayerProfile,
   WeaponId,
 } from './types.ts';
+import { isShowcaseOpenDate } from './modifiers.ts';
+import { getUtcDateString } from './rng.ts';
 import { WEAPONS, isWeaponId } from './weapons.ts';
 
 export type ShopResult = { ok: boolean; profile: PlayerProfile; reason?: string | undefined };
@@ -235,9 +237,11 @@ export function equipWeapon(
   weaponId: WeaponId,
   options?: { allowUnownedWeapons?: boolean },
 ): ShopResult {
+  const allowUnowned =
+    options?.allowUnownedWeapons ?? isShowcaseOpenDate(getUtcDateString());
   if (
     !isWeaponId(weaponId) ||
-    (!options?.allowUnownedWeapons && !profile.ownedWeapons.includes(weaponId))
+    (!allowUnowned && !profile.ownedWeapons.includes(weaponId))
   ) {
     return { ok: false, profile, reason: 'You do not own that weapon.' };
   }

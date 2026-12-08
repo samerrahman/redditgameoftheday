@@ -910,7 +910,15 @@ void describe('Shop: weapons, relic unlocks, gacha', () => {
   void it('sells weapons once, equips them, and never sells stat upgrades', () => {
     let profile = { ...createDefaultProfile(), coins: 1000 };
     const noop = () => 0;
-    assert.equal(applyShopAction(profile, { action: 'equip_weapon', weaponId: 'dagger' }, noop).ok, false);
+    assert.equal(
+      applyShopAction(
+        profile,
+        { action: 'equip_weapon', weaponId: 'dagger' },
+        noop,
+        { allowUnownedWeapons: false },
+      ).ok,
+      false,
+    );
     const buy = applyShopAction(profile, { action: 'buy_weapon', weaponId: 'dagger' }, noop);
     assert.equal(buy.ok, true);
     profile = buy.profile;
