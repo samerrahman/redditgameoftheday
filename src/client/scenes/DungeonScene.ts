@@ -304,6 +304,7 @@ export class DungeonScene extends Phaser.Scene {
   private frameDt = 0;
   private prevAttackCooldown = 0;
   private readyFlashTimer = 0;
+  private heroStepDustTimer = 0;
 
   private fountainLabel: Phaser.GameObjects.Text | null = null;
   private tooltipText: Phaser.GameObjects.Text | null = null;
@@ -630,7 +631,7 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     define('hero_idle', ['hero_idle_0', 'hero_idle_1', 'hero_idle_2', 'hero_idle_3'], 5);
-    define('hero_run', ['hero_run_0', 'hero_run_1', 'hero_run_2', 'hero_run_3'], 10);
+    define('hero_run', ['hero_run_0', 'hero_run_1', 'hero_run_2', 'hero_run_3'], 11);
     define('hero_dash', ['hero_dash_0', 'hero_dash_1'], 12);
     define('hero_charge', ['hero_charge_0', 'hero_charge_1'], 8);
 
@@ -638,7 +639,7 @@ export class DungeonScene extends Phaser.Scene {
       const def = COSMETICS[id];
       if (def.slot === 'costume') {
         define(`${id}_idle`, [`${id}_idle_0`, `${id}_idle_1`, `${id}_idle_2`, `${id}_idle_3`], 5, -1, 'cosmetics');
-        define(`${id}_run`, [`${id}_run_0`, `${id}_run_1`, `${id}_run_2`, `${id}_run_3`], 10, -1, 'cosmetics');
+        define(`${id}_run`, [`${id}_run_0`, `${id}_run_1`, `${id}_run_2`, `${id}_run_3`], 11, -1, 'cosmetics');
         define(`${id}_dash`, [`${id}_dash_0`, `${id}_dash_1`], 12, -1, 'cosmetics');
         define(`${id}_charge`, [`${id}_charge_0`, `${id}_charge_1`], 8, -1, 'cosmetics');
       } else {
@@ -2859,7 +2860,10 @@ export class DungeonScene extends Phaser.Scene {
   private spawnSwingBurst(state: GameState): void {
     const p = state.player;
     const w = getWeapon(p.weaponId);
-    const pal = (p.relics.rift_cleave ?? 0) > 0 ? GOLD_PALETTE : this.playerPalette(state);
+    const pal =
+      (p.relics.rift_cleave ?? 0) > 0 && p.swingCount % 3 === 0
+        ? GOLD_PALETTE
+        : this.playerPalette(state);
     const angle = p.attackAngle;
     if (w.style === 'melee') {
       const arc = (Math.max(1, w.arcDeg) * Math.PI) / 180;
@@ -2899,7 +2903,7 @@ export class DungeonScene extends Phaser.Scene {
       if (!proj.friendly) colors = proj.kind === 'ember' ? [0xf0853a, 0xf7df86] : [0xf0853a, 0xf7df86, 0xe04f44];
       else if (proj.kind === 'lance') colors = WEAPON_PALETTES.arcane_lance.sparks;
       else if (proj.kind === 'bolt') colors = WEAPON_PALETTES.scatter_staff.sparks;
-      else if (proj.kind === 'rift_wave') colors = [0x45a2e5, 0x9edbf7, 0xf2efe4];
+      else if (proj.kind === 'rift_wave') colors = [0xfbbf24, 0xfde68a, 0xfffbeb];
       else colors = [0x9edbf7, 0xf2efe4];
       this.fxParticles.add({
         x: proj.x + (Math.random() - 0.5) * 4,
@@ -3427,24 +3431,46 @@ export class DungeonScene extends Phaser.Scene {
     let drawPy = p.y;
     let scaleX = PIXEL_SCALE;
     let scaleY = PIXEL_SCALE;
-    if (!this.prefersReducedMotion() && !this.pixelSnapMode) {
+    if (!this.prefersReducedMotion()) {
       if (p.attackAnimTimer > 0) {
         const punch = Math.sin(Math.min(1, swingT * 1.35) * Math.PI);
-        drawPx += Math.cos(p.attackAngle) * 5 * punch;
-        drawPy += Math.sin(p.attackAngle) * 5 * punch;
-        scaleX = PIXEL_SCALE + 0.25 * punch;
-        scaleY = PIXEL_SCALE - 0.2 * punch;
+        drawPx += Math.cos(p.attackAngle) * 6 * punch;
+        drawPy += Math.sin(p.attackAngle) * 6 * punch;
+        if (!this.pixelSnapMode) {
+          scaleX = PIXEL_SCALE + 0.25 * punch;
+          scaleY = PIXEL_SCALE - 0.2 * punch;
+        }
       } else if (p.attackEndlagTimer > 0) {
-        drawPx += Math.cos(p.attackAngle) * 1.5;
-        drawPy += Math.sin(p.attackAngle) * 1.5;
-        scaleX = PIXEL_SCALE + 0.08;
-        scaleY = PIXEL_SCALE - 0.08;
+        drawPx += Math.cos(p.attackAngle) * 2;
+        drawPy += Math.sin(p.attackAngle) * 2;
+        if (!this.pixelSnapMode) {
+          scaleX = PIXEL_SCALE + 0.08;
+          scaleY = PIXEL_SCALE - 0.08;
+        }
       }
     }
     drawPx = this.posPx(drawPx);
     drawPy = this.posPx(drawPy);
 
     const moving = Math.hypot(p.vx, p.vy) > 25;
+    if (moving && !this.prefersReducedMotion() && this.frameDt > 0) {
+      this.heroStepDustTimer -= this.frameDt;
+      if (this.heroStepDustTimer <= 0) {
+        this.heroStepDustTimer = 0.18;
+        this.fxParticles.add({
+          x: p.x + (Math.random() - 0.5) * 8,
+          y: p.y + 18,
+          vx: -p.vx * 0.12 + (Math.random() - 0.5) * 18,
+          vy: -p.vy * 0.08 - 8,
+          color: Math.random() < 0.5 ? 0xb8a8c0 : 0x8f7a98,
+          shape: 'dot',
+          size: 3,
+          ttl: 0.22,
+        });
+      }
+    } else {
+      this.heroStepDustTimer = 0.04;
+    }
     const animSuffix = p.attackAnimTimer > 0 ? 'dash' : moving ? 'run' : 'idle';
     const facingLeft = p.facingX < -0.1;
     const heroDepth = yDepth(drawPy + 16);
@@ -3730,6 +3756,62 @@ export class DungeonScene extends Phaser.Scene {
         fxG.fillRect(tx - 3, ty - 3, 6, 6);
         fxG.fillStyle(0xf5d0fe, 1);
         fxG.fillRect(px - 3, py - 3, 6, 6);
+        continue;
+      }
+      if (proj.kind === 'rift_wave') {
+        drawPixelShadow(shadowG, proj.x, proj.y + 12, 12, 4, 0.28);
+        const span = 1.02;
+        const steps = 11;
+        const arcR = 24;
+        const cosDir = Math.cos(proj.angle);
+        const sinDir = Math.sin(proj.angle);
+        const originX = proj.x - cosDir * 12;
+        const originY = proj.y - sinDir * 12;
+        const pts: Array<{ bx: number; by: number; thick: boolean }> = [];
+        for (let i = 0; i <= steps; i += 1) {
+          const s = i / steps;
+          const a = proj.angle + (s - 0.5) * 2 * span;
+          const belly = Math.sin(s * Math.PI);
+          const r = arcR + belly * 4;
+          pts.push({
+            bx: snapPx(originX + Math.cos(a) * r),
+            by: snapPx(originY + Math.sin(a) * r),
+            thick: s > 0.16 && s < 0.84,
+          });
+        }
+        // Pass 1: Dark-plum outline & trailing shadow blocks
+        fxG.fillStyle(0x1c1221, 1);
+        for (const pt of pts) {
+          const pad = pt.thick ? 6 : 3;
+          fxG.fillRect(pt.bx - pad, pt.by - pad, pad * 2, pad * 2);
+          const backX = snapPx(pt.bx - cosDir * 3);
+          const backY = snapPx(pt.by - sinDir * 3);
+          fxG.fillRect(backX - 3, backY - 3, 6, 6);
+        }
+        // Pass 2: Deep amber trailing crescent fill
+        fxG.fillStyle(0xd97706, 0.95);
+        for (const pt of pts) {
+          const tx = snapPx(pt.bx - cosDir * 3);
+          const ty = snapPx(pt.by - sinDir * 3);
+          fxG.fillRect(tx - 3, ty - 3, 6, 6);
+        }
+        // Pass 3: Golden crescent body
+        fxG.fillStyle(0xfbbf24, 1);
+        for (const pt of pts) {
+          if (pt.thick) {
+            fxG.fillRect(pt.bx - 3, pt.by - 3, 6, 6);
+          } else {
+            fxG.fillRect(pt.bx, pt.by, 3, 3);
+          }
+        }
+        // Pass 4: Ivory-white blazing leading edge
+        fxG.fillStyle(0xfffbeb, 1);
+        for (let i = 2; i <= steps - 2; i += 1) {
+          const pt = pts[i]!;
+          const lx = snapPx(pt.bx + cosDir * 3);
+          const ly = snapPx(pt.by + sinDir * 3);
+          fxG.fillRect(lx - (i > 3 && i < steps - 3 ? 3 : 0), ly, i > 3 && i < steps - 3 ? 6 : 3, 3);
+        }
         continue;
       }
       activeIds.add(proj.id);

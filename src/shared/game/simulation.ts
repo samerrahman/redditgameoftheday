@@ -1427,7 +1427,9 @@ export class GameSimulation {
     const range = w.range;
     const cleaveArc = (Math.max(1, w.arcDeg) * Math.PI) / 180;
     const swingSign: 1 | -1 = p.swingCount % 2 === 1 ? 1 : -1;
-    const slashColor = (p.relics.rift_cleave ?? 0) > 0 ? '#fbbf24' : w.slashColor;
+    const riftLv = p.relics.rift_cleave ?? 0;
+    const riftTriggered = riftLv > 0 && p.swingCount % 3 === 0;
+    const slashColor = riftTriggered ? '#fbbf24' : w.slashColor;
 
     // Claiming a relic: any weapon can "tap" a pedestal in front of the player.
     if (s.roomState === 'reward' && s.pedestals.length > 0) {
@@ -1542,6 +1544,26 @@ export class GameSimulation {
         }
       }
 
+      if ((p.relics.mirror_guard ?? 0) === 0) {
+        let slicedShots = 0;
+        s.projectiles = s.projectiles.filter((proj) => {
+          if (proj.friendly || proj.pierce) return true;
+          const dx = proj.x - p.x;
+          const dy = proj.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > range + proj.radius + 8) return true;
+          const inFront = Math.abs(normalizeAngle(Math.atan2(dy, dx) - angle)) <= cleaveArc / 2 + 0.22;
+          const inClose = dist <= 38 + proj.radius;
+          if (!inFront && !inClose) return true;
+          slicedShots += 1;
+          this.spawnParticles(proj.x, proj.y, '#fde68a', 4, 120);
+          return false;
+        });
+        if (slicedShots > 0) {
+          s.shakeIntensity = Math.max(s.shakeIntensity, 2);
+        }
+      }
+
       this.afterWeaponHits(hitCount, killCount, angle, hitDmg, p.x + Math.cos(angle) * 56, p.y + Math.sin(angle) * 56, seq);
     } else if (w.projectile) {
       const spec = w.projectile;
@@ -1582,8 +1604,7 @@ export class GameSimulation {
     }
 
     // On-attack relics fire regardless of weapon style (Ember Wake lands where hits land).
-    const riftLv = p.relics.rift_cleave ?? 0;
-    if (riftLv > 0) {
+    if (riftTriggered) {
       const waveDmg =
         (24 + 10 * (riftLv - 1)) * p.damageBonusMult * this.getEffectivePlayerDamageMult();
       s.projectiles.push({
@@ -2585,8 +2606,8 @@ export class GameSimulation {
       enemy.bouncesLeft = enemy.id % 2 === 0 ? 1 : -1;
     }
     const strafeDir = enemy.bouncesLeft >= 0 ? 1 : -1;
-    const far = isBoss ? 270 : 300;
-    const near = isBoss ? 140 : 150;
+    const far = isBoss ? 250 : 300;
+    const near = isBoss ? 105 : 150;
     if (enemy.state === 'chase') {
       enemy.stateTimer -= dt;
       const prevX = enemy.x;
@@ -2595,7 +2616,8 @@ export class GameSimulation {
         this.moveWithSlide(enemy, navDirX * enemy.speed * 0.85 * dt, navDirY * enemy.speed * 0.85 * dt);
       } else if (dist < near) {
         // Back off slowly: a melee player can always catch a caster.
-        this.moveWithSlide(enemy, -dirX * enemy.speed * 0.5 * dt, -dirY * enemy.speed * 0.5 * dt);
+        const backMult = isBoss ? 0.32 : 0.5;
+        this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
       } else {
         this.moveWithSlide(
           enemy,
@@ -2620,11 +2642,11 @@ export class GameSimulation {
         const offsets = isBoss ? [-0.45, 0, 0.45] : [0];
         for (const off of offsets) {
           this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 215 : 235, 'arcane', isBoss ? 9 : 8, 3, {
-            homing: isBoss ? 1.2 : 1.5,
-            homingTime: isBoss ? 1.3 : 1.1,
+            homing: isBoss ? 0.85 : 1.5,
+            homingTime: isBoss ? 0.95 : 1.1,
           });
         }
-        this.endAttack(enemy, isBoss ? 0.7 : 0.85);
+        this.endAttack(enemy, isBoss ? 1.15 : 0.85);
       } else if (enemy.attackKind === 'arcane_rune') {
         const spots: Array<{ x: number; y: number }> = [{ x: s.player.x, y: s.player.y }];
         if (isBoss) {
@@ -2648,13 +2670,14 @@ export class GameSimulation {
             alreadyScaled: true,
           });
         }
-        this.endAttack(enemy, isBoss ? 0.7 : 0.9);
+        this.endAttack(enemy, isBoss ? 1.1 : 0.9);
       } else {
         // Blink to a new spot, then charge a nova (standing still).
         const ang = this.fxRng.range(0, Math.PI * 2);
-        let dest = this.clampPoint(s.player.x + Math.cos(ang) * 200, s.player.y + Math.sin(ang) * 200, 60);
+        const blinkDist = isBoss ? 155 : 200;
+        let dest = this.clampPoint(s.player.x + Math.cos(ang) * blinkDist, s.player.y + Math.sin(ang) * blinkDist, 60);
         if (this.pointInObstacle(dest.x, dest.y, enemy.radius)) {
-          dest = this.clampPoint(s.player.x - Math.cos(ang) * 200, s.player.y - Math.sin(ang) * 200, 60);
+          dest = this.clampPoint(s.player.x - Math.cos(ang) * blinkDist, s.player.y - Math.sin(ang) * blinkDist, 60);
         }
         this.spawnParticles(enemy.x, enemy.y, '#a770d6', 10, 140);
         enemy.x = dest.x;
@@ -2672,10 +2695,10 @@ export class GameSimulation {
         this.fireProjectileRing(enemy, 12, 3, 175, 'arcane', 8);
         s.rings.push({ x: enemy.x, y: enemy.y, radius: 20, maxRadius: 110, ttl: 0.3, maxTtl: 0.3, color: '#a770d6' });
         // Exhausted: a long, still recovery window for melee.
-        this.endAttack(enemy, 1.5);
+        this.endAttack(enemy, isBoss ? 1.6 : 1.5);
       }
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.55 : 0.7);
+      this.stepRecover(enemy, dt, isBoss ? 0.72 : 0.7);
     }
   }
 
@@ -2807,7 +2830,8 @@ export class GameSimulation {
       if (!hasShotLOS || dist > 220) {
         this.moveWithSlide(enemy, navDirX * enemy.speed * dt, navDirY * enemy.speed * dt);
       } else if (dist < 120) {
-        this.moveWithSlide(enemy, -dirX * enemy.speed * 0.7 * dt, -dirY * enemy.speed * 0.7 * dt);
+        const backMult = isBoss ? 0.35 : 0.7;
+        this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
       } else {
         this.moveWithSlide(enemy, -dirY * orbitDir * enemy.speed * 0.7 * dt, dirX * orbitDir * enemy.speed * 0.7 * dt);
       }
@@ -2850,7 +2874,7 @@ export class GameSimulation {
         this.fireProjectileRing(enemy, 14, 3, 200, 'shadow', 8);
       }
       this.spawnParticles(enemy.x, enemy.y, '#a770d6', 6, 110);
-      this.endAttack(enemy, isBoss ? 0.75 : 0.9);
+      this.endAttack(enemy, isBoss ? 1.15 : 0.9);
     } else if (enemy.state === 'attack') {
       // Shadow dash forward along the locked aim angle.
       const dashSpeed = (isBoss ? 470 : 390) * s.modifier.enemySpeedMult;
@@ -2870,11 +2894,13 @@ export class GameSimulation {
           130,
         );
         if (isBoss) this.fireProjectileRing(enemy, 8, 2, 190, 'shadow', 7);
-        this.endAttack(enemy, isBoss ? 0.8 : 1.0);
+        this.endAttack(enemy, isBoss ? 1.15 : 1.0);
       }
     } else if (enemy.state === 'recover') {
-      this.moveWithSlide(enemy, -dirY * orbitDir * enemy.speed * 0.4 * dt, dirX * orbitDir * enemy.speed * 0.4 * dt);
-      this.stepRecover(enemy, dt, isBoss ? 0.6 : 0.8);
+      if (!isBoss) {
+        this.moveWithSlide(enemy, -dirY * orbitDir * enemy.speed * 0.4 * dt, dirX * orbitDir * enemy.speed * 0.4 * dt);
+      }
+      this.stepRecover(enemy, dt, isBoss ? 0.75 : 0.8);
     }
   }
 
@@ -3021,10 +3047,11 @@ export class GameSimulation {
           );
         }
       }
-      this.endAttack(enemy, isBoss ? 0.8 : 0.92);
+      this.endAttack(enemy, isBoss ? 1.15 : 0.92);
     } else if (enemy.state === 'recover') {
-      this.moveWithSlide(enemy, -dirX * enemy.speed * 1.1 * dt, -dirY * enemy.speed * 1.1 * dt);
-      this.stepRecover(enemy, dt, isBoss ? 0.55 : 0.65);
+      const backMult = isBoss ? 0.25 : 1.1;
+      this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
+      this.stepRecover(enemy, dt, isBoss ? 0.7 : 0.65);
     }
   }
 
@@ -3070,7 +3097,7 @@ export class GameSimulation {
           });
         }
         s.shakeIntensity = Math.max(s.shakeIntensity, 2.5);
-        this.endAttack(enemy, 0.95);
+        this.endAttack(enemy, isBoss ? 1.15 : 0.95);
       } else {
         enemy.state = 'attack';
         enemy.stateTimer = enemy.attackKind === 'tank_crush' ? 0.75 : 2;
@@ -3083,7 +3110,7 @@ export class GameSimulation {
         this.moveWithSlide(enemy, Math.cos(enemy.aimAngle) * spd * dt, Math.sin(enemy.aimAngle) * spd * dt);
         this.contactHit(enemy, 8);
         enemy.stateTimer -= dt;
-        if (enemy.stateTimer <= 0) this.endAttack(enemy, 0.9);
+        if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 1.2 : 0.9);
         return;
       }
       enemy.burstCooldown -= dt;
@@ -3095,9 +3122,9 @@ export class GameSimulation {
         enemy.burstLeft -= 1;
         enemy.burstCooldown += isBoss ? 0.12 : 0.15;
       }
-      if (enemy.burstLeft <= 0) this.endAttack(enemy, isBoss ? 0.85 : 1.05);
+      if (enemy.burstLeft <= 0) this.endAttack(enemy, isBoss ? 1.15 : 1.05);
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.75 : 0.95);
+      this.stepRecover(enemy, dt, isBoss ? 0.85 : 0.95);
     }
   }
 
@@ -3246,13 +3273,14 @@ export class GameSimulation {
         enemy.state = 'attack';
         enemy.stateTimer = 0.28;
         enemy.attackFired = true;
+        const cloudTtl = isBoss ? 2.0 : 2.6;
         s.sporeClouds.push({
           id: this.nextEntityId++,
           x: enemy.x,
           y: enemy.y,
-          radius: isBoss ? 102 : 72,
-          ttl: 2.6,
-          maxTtl: 2.6,
+          radius: isBoss ? 82 : 72,
+          ttl: cloudTtl,
+          maxTtl: cloudTtl,
           damage: enemy.damage,
         });
         this.spawnParticles(enemy.x, enemy.y, '#96db6e', 8, 120);
@@ -3285,13 +3313,14 @@ export class GameSimulation {
           });
         }
       }
-      this.endAttack(enemy, isBoss ? 0.7 : 0.85);
+      this.endAttack(enemy, isBoss ? 1.05 : 0.85);
     } else if (enemy.state === 'attack') {
       enemy.stateTimer -= dt;
-      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 0.65 : 0.85);
+      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 1.05 : 0.85);
     } else if (enemy.state === 'recover') {
-      this.moveWithSlide(enemy, -dirX * enemy.speed * 0.45 * dt, -dirY * enemy.speed * 0.45 * dt);
-      this.stepRecover(enemy, dt, isBoss ? 0.6 : 0.75);
+      const backMult = isBoss ? 0.25 : 0.45;
+      this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
+      this.stepRecover(enemy, dt, isBoss ? 0.7 : 0.75);
     }
   }
 
@@ -3326,7 +3355,8 @@ export class GameSimulation {
         const vx = -dirX * 0.72 + -dirY * flankDir * 0.68;
         const vy = -dirY * 0.72 + dirX * flankDir * 0.68;
         const mag = Math.max(0.001, Math.hypot(vx, vy));
-        this.moveWithSlide(enemy, (vx / mag) * enemy.speed * 0.95 * dt, (vy / mag) * enemy.speed * 0.95 * dt);
+        const backMult = isBoss ? 0.45 : 0.95;
+        this.moveWithSlide(enemy, (vx / mag) * enemy.speed * backMult * dt, (vy / mag) * enemy.speed * backMult * dt);
       } else {
         this.moveWithSlide(enemy, -dirY * flankDir * enemy.speed * 0.92 * dt, dirX * flankDir * enemy.speed * 0.92 * dt);
       }
@@ -3353,12 +3383,12 @@ export class GameSimulation {
       }
       if (enemy.attackKind === 'ember_nova') {
         this.fireProjectileRing(enemy, 12, 3, 260, 'ember', 7);
-        this.endAttack(enemy, 0.7);
+        this.endAttack(enemy, isBoss ? 1.2 : 0.7);
         return;
       }
       const spread = isBoss ? [-0.2, 0, 0.2] : [0];
       for (const off of spread) {
-        this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 460 : 420, 'ember', isBoss ? 8 : 6, 1.8);
+        this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 400 : 420, 'ember', isBoss ? 8 : 6, 1.8);
       }
       this.spawnParticles(
         enemy.x + Math.cos(enemy.aimAngle) * enemy.radius,
@@ -3391,8 +3421,9 @@ export class GameSimulation {
         hopSide = -hopSide;
         hop = makeHopDir(hopSide);
       }
-      enemy.targetX = enemy.x + hop.hx * 84;
-      enemy.targetY = enemy.y + hop.hy * 84;
+      const hopDist = isBoss ? 52 : 84;
+      enemy.targetX = enemy.x + hop.hx * hopDist;
+      enemy.targetY = enemy.y + hop.hy * hopDist;
       enemy.bouncesLeft = -hopSide;
       enemy.attackFired = true;
       enemy.state = 'attack';
@@ -3408,9 +3439,9 @@ export class GameSimulation {
       }
       if (enemy.attackKind === 'imp_swoop') this.contactHit(enemy, 10);
       enemy.stateTimer -= dt;
-      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 0.42 : 0.52);
+      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 1.05 : 0.52);
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.45 : 0.55);
+      this.stepRecover(enemy, dt, isBoss ? 0.65 : 0.55);
     }
   }
 
@@ -3442,8 +3473,9 @@ export class GameSimulation {
       const prevY = enemy.y;
       if (!hasShotLOS || dist > 360) {
         this.moveWithSlide(enemy, navDirX * enemy.speed * dt, navDirY * enemy.speed * dt);
-      } else if (dist < 190) {
-        this.moveWithSlide(enemy, -dirX * enemy.speed * 0.7 * dt, -dirY * enemy.speed * 0.7 * dt);
+      } else if (dist < (isBoss ? 130 : 190)) {
+        const backMult = isBoss ? 0.38 : 0.7;
+        this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
       } else {
         this.moveWithSlide(enemy, -dirY * strafeDir * enemy.speed * 0.58 * dt, dirX * strafeDir * enemy.speed * 0.58 * dt);
       }
@@ -3491,13 +3523,13 @@ export class GameSimulation {
             alreadyScaled: true,
           });
         }
-        this.endAttack(enemy, isBoss ? 0.6 : 0.8);
+        this.endAttack(enemy, isBoss ? 1.1 : 0.8);
       } else if (enemy.attackKind === 'snipe') {
         this.fireEnemyArrow(enemy, 0, 7, 950, true);
         s.shakeIntensity = Math.max(s.shakeIntensity, 3);
-        this.endAttack(enemy, 0.9);
+        this.endAttack(enemy, isBoss ? 1.3 : 0.9);
       } else {
-        this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5);
+        this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5, isBoss ? 430 : 500);
         enemy.state = 'attack';
         enemy.burstLeft = isBoss ? 2 : 0;
         enemy.burstCooldown = 0.16;
@@ -3511,14 +3543,14 @@ export class GameSimulation {
           const targetAng = Math.atan2(s.player.y - enemy.y, s.player.x - enemy.x);
           const delta = Math.max(-0.16, Math.min(0.16, normalizeAngle(targetAng - enemy.aimAngle)));
           enemy.aimAngle = normalizeAngle(enemy.aimAngle + delta);
-          this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5);
+          this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5, isBoss ? 430 : 500);
           enemy.burstLeft -= 1;
           enemy.burstCooldown += 0.16;
         }
       }
-      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 0.58 : 0.72);
+      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 1.15 : 0.72);
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.56 : 0.68);
+      this.stepRecover(enemy, dt, isBoss ? 0.72 : 0.68);
     }
   }
 

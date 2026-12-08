@@ -118,113 +118,60 @@ def add_rim_highlight(
 HERO_PAL: dict[str, Color] = {
     "#": OUTLINE,           # 1
     "k": DEEP_VOID,         # 2
-    "C": CREAM_SPEC,        # 3 (shared highlight / buckle glint)
-    # Warm chestnut hair (uses 'u' for shared deep shadow)
-    "h": _rgba("#d68e56"),  # 4 (also brass buckle mid)
-    "b": _rgba("#9e5834"),  # 5 (also leather boot highlight)
-    # Skin (warm peach -> rose-umber shade)
-    "s": _rgba("#f2c48d"),  # 6
-    "m": _rgba("#d99462"),  # 7
-    "d": _rgba("#a36248"),  # 8
-    # Dusty-crimson scarf
-    "r": _rgba("#cf5552"),  # 9
-    "R": _rgba("#9c333e"),  # 10
-    # Earthy warm tunic & shared deep warm shadow (hair/tunic/boots)
-    "t": _rgba("#b59872"),  # 11
-    "T": _rgba("#856a4e"),  # 12
-    "u": _rgba("#543f3d"),  # 13
-    # Asymmetric iron shoulder pad (viewer's left)
-    "i": _rgba("#b6c4d6"),  # 14 (uses 'T'/'u' or steel mid? wait: keep 14 colors!)
-}
-# Add steel mid while staying <=14 colors by sharing 'd' or dropping 'd' (use 'm' for blink/cheek & 'b' for hair/boot shadow?):
-# Better: keep 'd' as deep umber/crimson-plum shadow? Let's make HERO_PAL exactly 14 crisp colors!
-HERO_PAL = {
-    "#": OUTLINE,           # 1
-    "k": DEEP_VOID,         # 2
-    "C": CREAM_SPEC,        # 3 (iron specular + buckle glint)
-    "h": _rgba("#d68e56"),  # 4 (hair highlight + brass buckle)
-    "b": _rgba("#9e5834"),  # 5 (chestnut mid + boot leather)
-    "s": _rgba("#f2c48d"),  # 6 (skin light)
-    "m": _rgba("#d99462"),  # 7 (skin mid + cheek)
-    "r": _rgba("#cf5552"),  # 8 (dusty-crimson scarf light)
-    "R": _rgba("#9c333e"),  # 9 (dusty-crimson scarf shade)
-    "t": _rgba("#b59872"),  # 10 (earthy tunic light)
-    "T": _rgba("#856a4e"),  # 11 (earthy tunic mid)
-    "u": _rgba("#543f3d"),  # 12 (shared deep umber-plum shadow: hair/belt/tunic/boots)
-    "i": _rgba("#b6c4d6"),  # 13 (iron pauldron light)
-    "I": _rgba("#74859e"),  # 14 (iron pauldron mid)
+    "C": CREAM_SPEC,        # 3 (linen glint & brass buckle highlight)
+    "h": _rgba("#d68e56"),  # 4 (chestnut hair highlight & brass clasp)
+    "b": _rgba("#9e5834"),  # 5 (chestnut mid & leather boot light)
+    "B": _rgba("#6f3e2d"),  # 6 (hair shade & leather boot shadow)
+    "s": _rgba("#f2c48d"),  # 7 (skin light)
+    "m": _rgba("#d99462"),  # 8 (skin mid & warm cheek)
+    "r": _rgba("#cf5552"),  # 9 (dusty-crimson scarf light)
+    "R": _rgba("#9c333e"),  # 10 (dusty-crimson scarf shade)
+    "t": _rgba("#88a87e"),  # 11 (sage-linen traveler tunic light)
+    "T": _rgba("#5a785c"),  # 12 (sage-linen traveler tunic mid)
+    "u": _rgba("#3b3347"),  # 13 (dark slate-plum trousers & deep shadow)
+    "d": _rgba("#c4b49a"),  # 14 (parchment satchel strap)
 }
 
 
 def _build_adventurer_frames() -> dict[str, Image.Image]:
     base = paint_grid20(
         [
-            "....................",
-            "....................",
-            "....................",
-            "......########......",
-            ".....#hhhbbbbu#.....",
-            "....##hbbbbbbu##....",
-            "....#bbmmmmmmbu#....",
-            "....#bmssssssmb#....",
-            "....#mssksssksm#....",
-            "....##ssksssks##....",
-            "....##mmssssmm##....",
-            ".....#rrrrrrrr#.....",
-            "...##rRRrrRrrR##....",
-            "..#CiI#tTTTTTTTu#...",
-            "..#iII#tTTTTTuuT#...",
-            "..#II#uuhCuhTTum#...",
-            "..#####TT##TT#####..",
-            "...###bbu##ubb###...",
-            "....................",
-            "....................",
+            "....................",  # 0
+            "....................",  # 1
+            "....................",  # 2
+            "......########......",  # 3  exact crown baseline for all 10 hats
+            ".....#hhbbhhbB#.....",  # 4  tousled wavy chestnut crown
+            "....##hbbhhbbB##....",  # 5  soft medium hair framing temples
+            "....#hbmmssmmbB#....",  # 6  side-swept fringe + forehead
+            "....#BbmssssmbB#....",  # 7  balanced temple locks + cheeks
+            "....#mssksssksm#....",  # 8  neutral centered eyes (x=8, x=12)
+            "....##ssksssks##....",  # 9  eyes + warm cheeks
+            "....##mmssssmm##....",  # 10 soft rounded jawline
+            ".....#rrrrrrrr#.....",  # 11 cozy traveler scarf collar
+            "...##rRRrrrrRRr##...",  # 12 symmetric dusty-crimson mantle
+            "..#T#tddtTTttTT#T#..",  # 13 sage-linen tunic + satchel strap
+            "..#s##TChTddTT##s#..",  # 14 symmetric hands + brass strap clasp
+            "...###uuu##uuu###...",  # 15 dark slate trousers split cleanly
+            "....#ubb#..#bbu#....",  # 16 cuffed boots (2px open gap at x=9..10)
+            "....#bBB#..#BBb#....",  # 17 leather boots grounded at y=17
+            "....####....####....",  # 18 crisp boot sole outlines
+            "....................",  # 19
         ],
         HERO_PAL,
-    )
-    base = set_pixels(
-        base,
-        [
-            # Center-overhead cel-shaded chestnut hair (lit across top crown, balanced temples)
-            (6, 4, HERO_PAL["b"]), (7, 4, HERO_PAL["h"]), (8, 4, HERO_PAL["h"]),
-            (9, 4, HERO_PAL["h"]), (10, 4, HERO_PAL["h"]), (11, 4, HERO_PAL["h"]),
-            (12, 4, HERO_PAL["h"]), (13, 4, HERO_PAL["b"]),
-            (6, 5, HERO_PAL["b"]), (7, 5, HERO_PAL["h"]), (8, 5, HERO_PAL["b"]),
-            (9, 5, HERO_PAL["b"]), (10, 5, HERO_PAL["b"]), (11, 5, HERO_PAL["b"]),
-            (12, 5, HERO_PAL["h"]), (13, 5, HERO_PAL["b"]),
-            # Face & eyes (x=8, x=12, y=8..9)
-            (5, 6, HERO_PAL["b"]), (6, 6, HERO_PAL["m"]),
-            (13, 6, HERO_PAL["m"]), (14, 6, HERO_PAL["b"]), (15, 6, HERO_PAL["#"]),
-            (8, 8, HERO_PAL["k"]), (12, 8, HERO_PAL["k"]),
-            (8, 9, HERO_PAL["k"]), (12, 9, HERO_PAL["k"]),
-            # Symmetric chest tunic top highlight -> waist shade
-            (7, 13, HERO_PAL["t"]), (8, 13, HERO_PAL["t"]), (9, 13, HERO_PAL["t"]),
-            (10, 13, HERO_PAL["t"]), (11, 13, HERO_PAL["t"]), (12, 13, HERO_PAL["t"]),
-            (7, 14, HERO_PAL["T"]), (8, 14, HERO_PAL["T"]), (9, 14, HERO_PAL["T"]),
-            (10, 14, HERO_PAL["T"]), (11, 14, HERO_PAL["T"]), (12, 14, HERO_PAL["T"]),
-            # Stitched leather belt + tarnished brass buckle at y=15
-            (6, 15, HERO_PAL["u"]), (7, 15, HERO_PAL["b"]), (8, 15, HERO_PAL["u"]),
-            (9, 15, HERO_PAL["C"]), (10, 15, HERO_PAL["h"]),
-            (11, 15, HERO_PAL["u"]), (12, 15, HERO_PAL["b"]), (13, 15, HERO_PAL["u"]),
-            # Iron shoulder pad (left, x=3..5, top-lit)
-            (3, 13, HERO_PAL["C"]), (4, 13, HERO_PAL["i"]), (5, 13, HERO_PAL["I"]),
-            (3, 14, HERO_PAL["i"]), (4, 14, HERO_PAL["I"]), (5, 14, HERO_PAL["I"]),
-            (3, 15, HERO_PAL["I"]), (4, 15, HERO_PAL["I"]),
-        ],
     )
 
     idle0 = base
     idle1 = shift_upper_breath(idle0, anchor_y=16)
 
-    # idle_2: dusty-crimson scarf knot flutters 1px left & iron pauldron catches specular
+    # idle_2: cozy scarf tail flutters slightly left & tunic clasp glints
     idle2 = set_pixels(
         idle0,
         [
             (2, 12, HERO_PAL["#"]),
             (3, 12, HERO_PAL["r"]),
             (4, 12, HERO_PAL["R"]),
-            (3, 13, HERO_PAL["C"]),
-            (4, 13, HERO_PAL["C"]),
+            (7, 14, HERO_PAL["C"]),
+            (8, 14, HERO_PAL["C"]),
         ],
     )
 
@@ -234,63 +181,109 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
         [
             (8, 8, HERO_PAL["m"]),
             (12, 8, HERO_PAL["m"]),
-            (8, 9, HERO_PAL["b"]),
-            (12, 9, HERO_PAL["b"]),
+            (8, 9, HERO_PAL["B"]),
+            (12, 9, HERO_PAL["B"]),
         ],
     )
 
-    # run_0: lift left boot 1px up (showing sole at y=16), right arm forward, scarf fluttering
+    # run_0: left leg kicked UP to y=14..15 (3px clear air below!), right leg planted back down to y=18
     run0 = shift_img(idle2, 0, -1)
     run0 = set_pixels(
         run0,
         [
-            # Left leg lifted: boot visible at y=15, outline at y=16
-            (6, 15, HERO_PAL["b"]),
-            (7, 15, HERO_PAL["b"]),
-            (8, 15, HERO_PAL["u"]),
-            (5, 16, HERO_PAL["#"]),
-            (6, 16, HERO_PAL["#"]),
-            (7, 16, HERO_PAL["#"]),
-            (8, 16, HERO_PAL["#"]),
-            (9, 16, None),
-            (4, 16, None),
-            # Right arm swings forward
-            (16, 14, HERO_PAL["s"]),
-            (16, 15, HERO_PAL["#"]),
+            # Left leg lifted high (boot y=14, outline y=15, empty y=16..18)
+            (4, 14, HERO_PAL["#"]),
+            (5, 14, HERO_PAL["b"]),
+            (6, 14, HERO_PAL["b"]),
+            (7, 14, HERO_PAL["B"]),
+            (8, 14, HERO_PAL["#"]),
+            (4, 15, HERO_PAL["#"]),
+            (5, 15, HERO_PAL["#"]),
+            (6, 15, HERO_PAL["#"]),
+            (7, 15, HERO_PAL["#"]),
+            (8, 15, HERO_PAL["#"]),
+            (9, 15, None),
+            (4, 16, None), (5, 16, None), (6, 16, None), (7, 16, None), (8, 16, None), (9, 16, None),
+            (4, 17, None), (5, 17, None), (6, 17, None), (7, 17, None), (8, 17, None), (9, 17, None),
+            (4, 18, None), (5, 18, None), (6, 18, None), (7, 18, None), (8, 18, None),
+            # Right leg grounded firmly at y=15..18
+            (11, 15, HERO_PAL["#"]), (12, 15, HERO_PAL["u"]), (13, 15, HERO_PAL["b"]), (14, 15, HERO_PAL["u"]), (15, 15, HERO_PAL["#"]),
+            (11, 16, HERO_PAL["#"]), (12, 16, HERO_PAL["b"]), (13, 16, HERO_PAL["B"]), (14, 16, HERO_PAL["b"]), (15, 16, HERO_PAL["#"]),
+            (11, 17, HERO_PAL["#"]), (12, 17, HERO_PAL["B"]), (13, 17, HERO_PAL["B"]), (14, 17, HERO_PAL["B"]), (15, 17, HERO_PAL["#"]),
+            (11, 18, HERO_PAL["#"]), (12, 18, HERO_PAL["#"]), (13, 18, HERO_PAL["#"]), (14, 18, HERO_PAL["#"]), (15, 18, HERO_PAL["#"]),
+            # Right arm pumps forward, left arm tucks back, scarf whips left
+            (16, 12, HERO_PAL["s"]),
+            (17, 12, HERO_PAL["#"]),
+            (16, 13, HERO_PAL["#"]),
+            (17, 13, None),
+            (3, 13, None),
+            (1, 11, HERO_PAL["#"]),
+            (2, 11, HERO_PAL["r"]),
         ],
     )
 
     run1 = shift_upper_breath(idle0, anchor_y=16)
 
-    # run_2: lift right boot 1px up, left pauldron swings slightly down
+    # run_2: right leg kicked UP to y=14..15 (3px clear air below!), left leg planted down to y=18
     run2 = shift_img(idle0, 0, -1)
     run2 = set_pixels(
         run2,
         [
-            (11, 15, HERO_PAL["u"]),
-            (12, 15, HERO_PAL["b"]),
-            (13, 15, HERO_PAL["b"]),
-            (10, 16, None),
-            (11, 16, HERO_PAL["#"]),
-            (12, 16, HERO_PAL["#"]),
-            (13, 16, HERO_PAL["#"]),
-            (14, 16, HERO_PAL["#"]),
-            (15, 16, None),
-            # Scarf streams back left
-            (2, 11, HERO_PAL["#"]),
-            (3, 11, HERO_PAL["r"]),
+            # Left leg grounded firmly at y=15..18
+            (4, 15, HERO_PAL["#"]), (5, 15, HERO_PAL["u"]), (6, 15, HERO_PAL["b"]), (7, 15, HERO_PAL["u"]), (8, 15, HERO_PAL["#"]),
+            (4, 16, HERO_PAL["#"]), (5, 16, HERO_PAL["b"]), (6, 16, HERO_PAL["B"]), (7, 16, HERO_PAL["b"]), (8, 16, HERO_PAL["#"]),
+            (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["B"]), (6, 17, HERO_PAL["B"]), (7, 17, HERO_PAL["B"]), (8, 17, HERO_PAL["#"]),
+            (4, 18, HERO_PAL["#"]), (5, 18, HERO_PAL["#"]), (6, 18, HERO_PAL["#"]), (7, 18, HERO_PAL["#"]), (8, 18, HERO_PAL["#"]),
+            # Right leg lifted high (boot y=14, outline y=15, empty y=16..18)
+            (10, 15, None),
+            (11, 14, HERO_PAL["#"]),
+            (12, 14, HERO_PAL["B"]),
+            (13, 14, HERO_PAL["b"]),
+            (14, 14, HERO_PAL["b"]),
+            (15, 14, HERO_PAL["#"]),
+            (11, 15, HERO_PAL["#"]),
+            (12, 15, HERO_PAL["#"]),
+            (13, 15, HERO_PAL["#"]),
+            (14, 15, HERO_PAL["#"]),
+            (15, 15, HERO_PAL["#"]),
+            (10, 16, None), (11, 16, None), (12, 16, None), (13, 16, None), (14, 16, None), (15, 16, None),
+            (10, 17, None), (11, 17, None), (12, 17, None), (13, 17, None), (14, 17, None), (15, 17, None),
+            (11, 18, None), (12, 18, None), (13, 18, None), (14, 18, None), (15, 18, None),
+            # Left arm pumps forward, right arm tucks back, scarf streams left
             (2, 12, HERO_PAL["#"]),
-            (3, 12, HERO_PAL["R"]),
+            (3, 12, HERO_PAL["s"]),
+            (3, 13, HERO_PAL["#"]),
+            (16, 13, None),
+            (1, 10, HERO_PAL["#"]),
+            (2, 10, HERO_PAL["r"]),
+            (1, 11, HERO_PAL["#"]),
+            (2, 11, HERO_PAL["R"]),
         ],
     )
 
     run3 = idle0.copy()
 
-    dash0 = shift_upper_breath(
-        add_rim_highlight(shift_img(idle2, 1, 0), HERO_PAL["C"], HERO_PAL["h"]),
-        anchor_y=16,
+    # Dynamic forward lunge stance (dash_0/1) & ready charge (charge_0/1)
+    dash0_base = shift_upper_breath(shift_img(idle2, 1, 0), anchor_y=16)
+    dash0_base = set_pixels(
+        dash0_base,
+        [
+            # Wider braced stride for attack lunge (clean 4px center gap between boots)
+            (4, 16, HERO_PAL["#"]), (5, 16, HERO_PAL["u"]), (6, 16, HERO_PAL["b"]), (7, 16, HERO_PAL["#"]),
+            (8, 16, None), (9, 16, None), (10, 16, None), (11, 16, None),
+            (12, 16, HERO_PAL["#"]), (13, 16, HERO_PAL["b"]), (14, 16, HERO_PAL["u"]), (15, 16, HERO_PAL["#"]),
+            (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["b"]), (6, 17, HERO_PAL["B"]), (7, 17, HERO_PAL["#"]),
+            (8, 17, None), (9, 17, None), (10, 17, None), (11, 17, None),
+            (12, 17, HERO_PAL["#"]), (13, 17, HERO_PAL["B"]), (14, 17, HERO_PAL["b"]), (15, 17, HERO_PAL["#"]),
+            (16, 17, None),
+            (4, 18, HERO_PAL["#"]), (5, 18, HERO_PAL["#"]), (6, 18, HERO_PAL["#"]), (7, 18, HERO_PAL["#"]),
+            (8, 18, None), (9, 18, None), (10, 18, None), (11, 18, None),
+            (12, 18, HERO_PAL["#"]), (13, 18, HERO_PAL["#"]), (14, 18, HERO_PAL["#"]), (15, 18, HERO_PAL["#"]),
+            (16, 18, None),
+        ],
     )
-    dash1 = add_rim_highlight(shift_img(idle0, 0, -1), HERO_PAL["h"], HERO_PAL["T"])
+    dash0 = add_rim_highlight(dash0_base, HERO_PAL["C"], HERO_PAL["h"])
+    dash1 = add_rim_highlight(run0.copy(), HERO_PAL["h"], HERO_PAL["T"])
     charge0 = shift_upper_breath(
         add_rim_highlight(idle0, HERO_PAL["C"], HERO_PAL["h"]),
         anchor_y=16,
@@ -416,21 +409,22 @@ def _build_yeti_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    # run_0: left stomp lifted, left arm tucked back, right shaggy arm reaching up/forward!
+    # run_0: left stomp lifted 2px (clear air underneath!), right foot grounded down to y=18
     run0 = shift_img(idle0, 0, -1)
     run0 = set_pixels(
         run0,
         [
-            # Left leg lifted cleanly
-            (4, 16, YETI_PAL["#"]),
-            (5, 16, YETI_PAL["C"]),
-            (6, 16, YETI_PAL["f"]),
-            (7, 16, YETI_PAL["#"]),
-            (3, 17, None),
-            (4, 17, YETI_PAL["#"]),
-            (5, 17, YETI_PAL["#"]),
-            (6, 17, YETI_PAL["#"]),
-            (7, 17, None),
+            # Left leg lifted cleanly to y=15, empty y=16..18
+            (4, 15, YETI_PAL["#"]),
+            (5, 15, YETI_PAL["C"]),
+            (6, 15, YETI_PAL["f"]),
+            (7, 15, YETI_PAL["#"]),
+            (3, 16, None), (4, 16, YETI_PAL["#"]), (5, 16, YETI_PAL["#"]), (6, 16, YETI_PAL["#"]), (7, 16, None),
+            (3, 17, None), (4, 17, None), (5, 17, None), (6, 17, None), (7, 17, None),
+            # Right foot planted firmly down to y=18
+            (12, 16, YETI_PAL["#"]), (13, 16, YETI_PAL["f"]), (14, 16, YETI_PAL["S"]), (15, 16, YETI_PAL["#"]),
+            (12, 17, YETI_PAL["#"]), (13, 17, YETI_PAL["S"]), (14, 17, YETI_PAL["S"]), (15, 17, YETI_PAL["#"]),
+            (12, 18, YETI_PAL["#"]), (13, 18, YETI_PAL["#"]), (14, 18, YETI_PAL["#"]), (15, 18, YETI_PAL["#"]),
             # Left arm tucked back (higher)
             (1, 13, None),
             (2, 13, YETI_PAL["#"]),
@@ -448,21 +442,22 @@ def _build_yeti_frames() -> dict[str, Image.Image]:
 
     run1 = shift_upper_breath(idle0, anchor_y=17)
 
-    # run_2: right stomp lifted, left shaggy arm swings wide forward!
+    # run_2: right stomp lifted 2px (clear air underneath!), left foot grounded down to y=18
     run2 = shift_img(idle2, 0, -1)
     run2 = set_pixels(
         run2,
         [
-            # Right leg lifted cleanly
-            (12, 16, YETI_PAL["#"]),
-            (13, 16, YETI_PAL["f"]),
-            (14, 16, YETI_PAL["S"]),
-            (15, 16, YETI_PAL["#"]),
-            (12, 17, None),
-            (13, 17, YETI_PAL["#"]),
-            (14, 17, YETI_PAL["#"]),
-            (15, 17, YETI_PAL["#"]),
-            (16, 17, None),
+            # Left foot planted firmly down to y=18
+            (4, 16, YETI_PAL["#"]), (5, 16, YETI_PAL["C"]), (6, 16, YETI_PAL["f"]), (7, 16, YETI_PAL["#"]),
+            (4, 17, YETI_PAL["#"]), (5, 17, YETI_PAL["f"]), (6, 17, YETI_PAL["S"]), (7, 17, YETI_PAL["#"]),
+            (4, 18, YETI_PAL["#"]), (5, 18, YETI_PAL["#"]), (6, 18, YETI_PAL["#"]), (7, 18, YETI_PAL["#"]),
+            # Right leg lifted cleanly to y=15, empty y=16..18
+            (12, 15, YETI_PAL["#"]),
+            (13, 15, YETI_PAL["f"]),
+            (14, 15, YETI_PAL["S"]),
+            (15, 15, YETI_PAL["#"]),
+            (12, 16, None), (13, 16, YETI_PAL["#"]), (14, 16, YETI_PAL["#"]), (15, 16, YETI_PAL["#"]), (16, 16, None),
+            (12, 17, None), (13, 17, None), (14, 17, None), (15, 17, None), (16, 17, None),
             # Left arm swings wide forward
             (0, 12, YETI_PAL["#"]),
             (1, 12, YETI_PAL["w"]),
@@ -613,33 +608,31 @@ def _build_gold_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    # run_0: lift left sabaton cleanly
+    # run_0: lift left sabaton 2px while right sabaton stays grounded at y=18
     run0 = shift_img(idle2, 0, -1)
     run0 = set_pixels(
         run0,
         [
-            (6, 16, GOLD_PAL["g"]),
-            (7, 16, GOLD_PAL["G"]),
-            (6, 17, GOLD_PAL["#"]),
-            (7, 17, GOLD_PAL["#"]),
-            (8, 17, None),
-            (5, 17, None),
+            (5, 15, GOLD_PAL["#"]), (6, 15, GOLD_PAL["g"]), (7, 15, GOLD_PAL["G"]), (8, 15, GOLD_PAL["#"]),
+            (5, 16, None), (6, 16, GOLD_PAL["#"]), (7, 16, GOLD_PAL["#"]), (8, 16, None),
+            (5, 17, None), (6, 17, None), (7, 17, None), (8, 17, None),
+            (11, 17, GOLD_PAL["#"]), (12, 17, GOLD_PAL["G"]), (13, 17, GOLD_PAL["g"]), (14, 17, GOLD_PAL["#"]),
+            (12, 18, GOLD_PAL["#"]), (13, 18, GOLD_PAL["#"]),
         ],
     )
 
     run1 = shift_upper_breath(idle0, anchor_y=17)
 
-    # run_2: lift right sabaton cleanly
+    # run_2: lift right sabaton 2px while left sabaton stays grounded at y=18
     run2 = shift_img(idle0, 0, -1)
     run2 = set_pixels(
         run2,
         [
-            (12, 16, GOLD_PAL["G"]),
-            (13, 16, GOLD_PAL["o"]),
-            (11, 17, None),
-            (12, 17, GOLD_PAL["#"]),
-            (13, 17, GOLD_PAL["#"]),
-            (14, 17, None),
+            (5, 17, GOLD_PAL["#"]), (6, 17, GOLD_PAL["g"]), (7, 17, GOLD_PAL["G"]), (8, 17, GOLD_PAL["#"]),
+            (6, 18, GOLD_PAL["#"]), (7, 18, GOLD_PAL["#"]),
+            (11, 15, GOLD_PAL["#"]), (12, 15, GOLD_PAL["G"]), (13, 15, GOLD_PAL["o"]), (14, 15, GOLD_PAL["#"]),
+            (11, 16, None), (12, 16, GOLD_PAL["#"]), (13, 16, GOLD_PAL["#"]), (14, 16, None),
+            (11, 17, None), (12, 17, None), (13, 17, None), (14, 17, None),
         ],
     )
 
@@ -803,9 +796,11 @@ def _build_skeleton_frames() -> dict[str, Image.Image]:
     run0 = set_pixels(
         run0,
         [
-            (6, 16, SKEL_PAL["#"]), (7, 16, SKEL_PAL["b"]), (8, 16, SKEL_PAL["l"]),
-            (6, 17, SKEL_PAL["#"]), (7, 17, SKEL_PAL["#"]), (8, 17, SKEL_PAL["#"]),
-            (9, 17, None),
+            (6, 15, SKEL_PAL["#"]), (7, 15, SKEL_PAL["b"]), (8, 15, SKEL_PAL["l"]),
+            (6, 16, SKEL_PAL["#"]), (7, 16, SKEL_PAL["#"]), (8, 16, SKEL_PAL["#"]),
+            (6, 17, None), (7, 17, None), (8, 17, None), (9, 17, None),
+            (11, 17, SKEL_PAL["l"]), (12, 17, SKEL_PAL["L"]), (13, 17, SKEL_PAL["#"]),
+            (11, 18, SKEL_PAL["#"]), (12, 18, SKEL_PAL["#"]), (13, 18, SKEL_PAL["#"]),
         ],
     )
 
@@ -815,9 +810,11 @@ def _build_skeleton_frames() -> dict[str, Image.Image]:
     run2 = set_pixels(
         run2,
         [
-            (11, 16, SKEL_PAL["l"]), (12, 16, SKEL_PAL["L"]), (13, 16, SKEL_PAL["#"]),
-            (10, 17, None),
-            (11, 17, SKEL_PAL["#"]), (12, 17, SKEL_PAL["#"]), (13, 17, SKEL_PAL["#"]),
+            (6, 17, SKEL_PAL["#"]), (7, 17, SKEL_PAL["b"]), (8, 17, SKEL_PAL["l"]),
+            (6, 18, SKEL_PAL["#"]), (7, 18, SKEL_PAL["#"]), (8, 18, SKEL_PAL["#"]),
+            (11, 15, SKEL_PAL["l"]), (12, 15, SKEL_PAL["L"]), (13, 15, SKEL_PAL["#"]),
+            (10, 16, None), (11, 16, SKEL_PAL["#"]), (12, 16, SKEL_PAL["#"]), (13, 16, SKEL_PAL["#"]),
+            (10, 17, None), (11, 17, None), (12, 17, None), (13, 17, None),
         ],
     )
 

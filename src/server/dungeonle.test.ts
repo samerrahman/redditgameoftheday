@@ -565,7 +565,8 @@ void describe('Attack Relics (Blade & Arcane)', () => {
     assert.ok((sim.state.vortexPulses[0]?.pulled.length ?? 0) >= 1);
     assert.equal(
       sim.state.projectiles.some((pr) => pr.friendly && pr.kind === 'rift_wave'),
-      true,
+      false,
+      'Rift Cleave should not fire on swing 1',
     );
     assert.equal(
       sim.state.projectiles.some((pr) => pr.friendly && pr.id === 7777),
@@ -573,6 +574,27 @@ void describe('Attack Relics (Blade & Arcane)', () => {
     );
     assert.equal(sim.state.delayedBlasts.some((b) => b.kind === 'shatter_quake'), true);
     assert.ok(sim.state.coins.length > 0);
+
+    // Swing 2 still does not spawn a rift_wave; swing 3 fires the piercing crescent wave.
+    while (sim.state.hitstopTimer > 0 || sim.state.player.attackCooldown > 0) {
+      sim.step(idleInput());
+    }
+    sim.step(idleInput({ actionDown: true, actionJustPressed: true }));
+    assert.equal(
+      sim.state.projectiles.some((pr) => pr.friendly && pr.kind === 'rift_wave'),
+      false,
+      'Rift Cleave should not fire on swing 2',
+    );
+
+    while (sim.state.hitstopTimer > 0 || sim.state.player.attackCooldown > 0) {
+      sim.step(idleInput());
+    }
+    sim.step(idleInput({ actionDown: true, actionJustPressed: true }));
+    assert.equal(
+      sim.state.projectiles.some((pr) => pr.friendly && pr.kind === 'rift_wave' && pr.pierce),
+      true,
+      'Rift Cleave must fire on every 3rd attack',
+    );
     assert.ok(sim.state.player.hp > 60);
 
     for (let i = 0; i < 20; i += 1) sim.step(idleInput(), 1 / 60);
@@ -3032,6 +3054,85 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       const url = new URL(`../../public/${relPath.slice(2)}`, import.meta.url);
       const stat = statSync(url);
       assert.ok(stat.size > 20_000, `${key} MP3 at ${relPath} should be > 20 KB (got ${stat.size})`);
+    }
+  });
+
+  void it('melee swings slice non-piercing enemy projectiles while keeping piercing sniper arrows intact', () => {
+    const profile = createDefaultProfile();
+    const sim = new GameSimulation('2026-11-20', profile);
+    sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+
+    sim.state.player.x = 336;
+    sim.state.player.y = 260;
+    sim.state.player.facingX = 0;
+    sim.state.player.facingY = -1;
+    sim.state.player.relics = {};
+    sim.state.projectiles = [
+      {
+        id: 8801,
+        friendly: false,
+        x: 336,
+        y: 215,
+        vx: 0,
+        vy: 140,
+        radius: 7,
+        damage: 12,
+        ttl: 2,
+        pierce: false,
+        hitEnemyIds: [],
+        kind: 'arcane',
+        angle: Math.PI / 2,
+      },
+      {
+        id: 8802,
+        friendly: false,
+        x: 336,
+        y: 205,
+        vx: 0,
+        vy: 400,
+        radius: 7,
+        damage: 18,
+        ttl: 2,
+        pierce: true,
+        hitEnemyIds: [],
+        kind: 'arrow',
+        angle: Math.PI / 2,
+      },
+    ];
+
+    sim.step(idleInput({ actionDown: true, actionJustPressed: true }));
+    assert.equal(sim.state.projectiles.some((pr) => pr.id === 8801), false, 'non-piercing orb should be sliced');
+    assert.equal(sim.state.projectiles.some((pr) => pr.id === 8802), true, 'piercing snipe arrow should stay intact');
+  });
+
+  void it('ranged bosses grant a >= 1.0s recovery window after firing so melee players can close in', () => {
+    const profile = createDefaultProfile();
+    for (const [bossBase, attackKind] of [
+      ['shooter', 'arcane_bolt'],
+      ['archer', 'snipe'],
+      ['imp', 'ember_nova'],
+    ] as const) {
+      const sim = new GameSimulation('2026-11-20', profile);
+      sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+      sim.state.obstacles = [];
+      sim.state.hazards = [];
+      sim.state.totalWaves = 1;
+      sim.state.player.iFramesTimer = 999;
+      sim.state.player.x = 200;
+      sim.state.player.y = 240;
+
+      const boss = createEnemy(9100, 'boss', 460, 240, 1, 1, 1, 1, bossBase, 0);
+      boss.spawnShieldTimer = 0;
+      boss.state = 'telegraph';
+      boss.attackKind = attackKind;
+      boss.telegraphDuration = 0.02;
+      boss.stateTimer = 0.01;
+      boss.aimAngle = Math.PI;
+      sim.state.enemies = [boss];
+
+      sim.step(idleInput());
+      assert.equal(boss.state, 'recover', `${bossBase} boss (${attackKind}) should enter recover after attack`);
+      assert.ok(boss.stateTimer >= 1.0, `${bossBase} boss recover timer should be >= 1.0s (got ${boss.stateTimer})`);
     }
   });
 });

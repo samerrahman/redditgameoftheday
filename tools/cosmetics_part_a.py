@@ -180,15 +180,31 @@ def shift_upper_breath(cell20: Image.Image) -> Image.Image:
 
 
 def make_step_walk_20(base20: Image.Image, side: str) -> Image.Image:
-    """Lift left or right foot 1px cleanly and raise body 1px for a crisp run stride."""
-    lifted = base20.copy()
-    px = lifted.load()
-    # Left foot x=4..9, right foot x=10..15 in 20x20
-    x_range = range(4, 10) if side == "left" else range(10, 16)
-    for x in x_range:
-        px[x, 16] = px[x, 17]
+    """Lift left or right foot 2px while grounding the opposite boot and raising the upper body 1px."""
+    src = base20.load()
+    out = shift_img(base20, 0, -1)
+    px = out.load()
+    # Left foot x=3..9, right foot x=10..16 in 20x20
+    lifted_xs = range(3, 10) if side == "left" else range(10, 17)
+    planted_xs = range(10, 16) if side == "left" else range(4, 10)
+
+    # Lift the active leg up cleanly so open air shows beneath the raised sole (y=16..18 clear)
+    for x in lifted_xs:
+        top = src[x, 15]
+        mid = src[x, 16]
+        bot = src[x, 17]
+        if mid[3] >= 128 or bot[3] >= 128:
+            px[x, 14] = mid if mid[3] >= 128 else top
+            px[x, 15] = OUTLINE
+        px[x, 16] = (0, 0, 0, 0)
         px[x, 17] = (0, 0, 0, 0)
-    return shift_img(lifted, 0, -1)
+        px[x, 18] = (0, 0, 0, 0)
+
+    # Keep the planted boot firmly anchored on the baseline (y=16..17)
+    for x in planted_xs:
+        px[x, 16] = src[x, 16]
+        px[x, 17] = src[x, 17]
+    return out
 
 
 def apply_rim_highlight(

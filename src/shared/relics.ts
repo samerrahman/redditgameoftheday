@@ -60,7 +60,7 @@ export const RELICS: Record<RelicId, RelicDef> = {
     shortTag: 'Rift',
     starter: true,
     synergyImpact: true,
-    summary: (lv) => `Attacks fire piercing wave (${24 + 10 * (lv - 1)} dmg)`,
+    summary: (lv) => `Every 3rd attack fires piercing crescent arc (${24 + 10 * (lv - 1)} dmg)`,
   },
   vortex_slam: {
     id: 'vortex_slam',
