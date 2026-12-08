@@ -98,7 +98,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     range: 98,
     arcDeg: 150,
     attackMoveMult: 0.15,
-    knockback: 620,
+    knockback: 440,
     staggerSec: 0.6,
     stripsArmor: true,
     slashColor: '#fcd34d',
