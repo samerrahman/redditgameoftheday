@@ -30,6 +30,9 @@ async function initStandaloneShop(): Promise<void> {
 
   const showToast = (message: string): void => {
     adapter.notify(message);
+    if (window.location.hostname.endsWith('.devvit.net') || window.parent !== window) {
+      return;
+    }
     toastEl.textContent = message;
     toastEl.hidden = false;
     if (toastTimer !== null) {

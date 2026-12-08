@@ -1000,6 +1000,9 @@ export class GameUIController {
 
   private showToast(message: string): void {
     this.adapter.notify(message);
+    if (window.location.hostname.endsWith('.devvit.net') || window.parent !== window) {
+      return;
+    }
     this.toast.textContent = message;
     this.toast.hidden = false;
     if (this.toastTimer !== null) {
