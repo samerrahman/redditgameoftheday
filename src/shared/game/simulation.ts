@@ -1493,6 +1493,17 @@ export class GameSimulation {
         });
       }
 
+      const clearOfBlocks = (tx: number, ty: number, targetRadius: number): boolean => {
+        const dx = tx - p.x;
+        const dy = ty - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= targetRadius) return true;
+        const nearDist = Math.max(0, d - targetRadius * 0.65);
+        const nx = p.x + (dx / d) * nearDist;
+        const ny = p.y + (dy / d) * nearDist;
+        return this.hasClearLine(p.x, p.y, nx, ny, 2, false);
+      };
+
       let hitCount = 0;
       let killCount = 0;
       let firstHit: { x: number; y: number } | null = null;
@@ -1506,6 +1517,7 @@ export class GameSimulation {
         const inFrontCone = Math.abs(normalizeAngle(Math.atan2(dy, dx) - angle)) <= cleaveArc / 2;
         const inCloseCleave = dist <= 34 + enemy.radius;
         if (!inFrontCone && !inCloseCleave) continue;
+        if (!clearOfBlocks(enemy.x, enemy.y, enemy.radius)) continue;
         hitCount += 1;
         if (!firstHit) firstHit = { x: enemy.x, y: enemy.y };
         const dirX = dist > 0 ? dx / dist : Math.cos(angle);
@@ -1523,7 +1535,10 @@ export class GameSimulation {
         const dist = Math.hypot(dx, dy);
         if (dist <= range + br.radius) {
           const ea = Math.atan2(dy, dx);
-          if (Math.abs(normalizeAngle(ea - angle)) <= cleaveArc / 2 || dist <= 36 + br.radius) {
+          if (
+            (Math.abs(normalizeAngle(ea - angle)) <= cleaveArc / 2 || dist <= 36 + br.radius) &&
+            clearOfBlocks(br.x, br.y, br.radius)
+          ) {
             this.damageBreakable(br, hitDmg);
           }
         }
@@ -1537,7 +1552,10 @@ export class GameSimulation {
           const hitRadius = Math.round(haz.w * 0.42);
           if (dist <= range + hitRadius) {
             const ea = Math.atan2(dy, dx);
-            if (Math.abs(normalizeAngle(ea - angle)) <= cleaveArc / 2 || dist <= 36) {
+            if (
+              (Math.abs(normalizeAngle(ea - angle)) <= cleaveArc / 2 || dist <= 36) &&
+              clearOfBlocks(haz.x, haz.y, hitRadius)
+            ) {
               this.triggerBarrelExplosion(haz);
             }
           }

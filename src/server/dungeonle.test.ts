@@ -158,7 +158,7 @@ void describe('Deterministic Daily RNG & Floor Layouts', () => {
         const map = buildDailyDungeonMap(date, floor, getDailyHazard(date));
         floors += 1;
         assert.equal(map.floor, floor);
-        assert.ok(map.totalRooms >= 5 && map.totalRooms <= 8, `${date} F${floor}: ${map.totalRooms}`);
+        assert.ok(map.totalRooms >= 4 && map.totalRooms <= 6, `${date} F${floor}: ${map.totalRooms}`);
         assert.equal(map.rooms.length, map.totalRooms);
         const start = map.rooms.find((r) => r.id === map.startRoomId)!;
         const startDoors = Object.keys(start.doors).length;
@@ -2008,13 +2008,21 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     for (const b of banners) assert.equal(b.includes(':'), false, `banner should be plain: ${b}`);
   });
 
-  void it('omits slidey currents on Floor 1, pulses mirror_guard bubble on ranged attacks, scales vitality proportionally, ships themed doors, and hides shop rule banner', () => {
-    const f1 = buildDailyDungeonMap('2026-11-20', 1, 'currents');
-    assert.equal(
-      f1.rooms.some((r) => r.blueprint.hazards.some((h) => h.type === 'currents')),
-      false,
-      'Floor 1 must never spawn slidey current tiles',
-    );
+  void it('omits slidey currents on all floors, caps room waves <= 2, pulses mirror_guard bubble on ranged attacks, scales vitality proportionally, ships themed doors, and hides shop rule banner', () => {
+    for (const floor of [1, 2, 3]) {
+      const fMap = buildDailyDungeonMap('2026-11-20', floor, 'currents');
+      assert.equal(
+        fMap.rooms.some((r) => r.blueprint.hazards.some((h) => h.type === 'currents')),
+        false,
+        `Floor ${floor} must never spawn slidey current tiles`,
+      );
+      for (const r of fMap.rooms) {
+        assert.ok(r.blueprint.waves.length <= 2, `F${floor} R${r.roomIndex} should have <= 2 waves`);
+        if (r.blueprint.roomType === 'escalation') {
+          assert.equal(r.blueprint.waves.length, 1, `F${floor} R${r.roomIndex} escalation room should have 1 wave`);
+        }
+      }
+    }
 
     const profile = {
       ...createDefaultProfile(),
@@ -3134,5 +3142,39 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       assert.equal(boss.state, 'recover', `${bossBase} boss (${attackKind}) should enter recover after attack`);
       assert.ok(boss.stateTimer >= 1.0, `${bossBase} boss recover timer should be >= 1.0s (got ${boss.stateTimer})`);
     }
+  });
+
+  void it('blocks War Hammer and other melee swings from hitting enemies through solid blocks', () => {
+    const profile = {
+      ...createDefaultProfile(),
+      ownedWeapons: ['longsword' as const, 'hammer' as const],
+      equippedWeapon: 'hammer' as const,
+    };
+    const sim = new GameSimulation('2026-11-20', profile);
+    sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    sim.state.hazards = [];
+    sim.state.totalWaves = 1;
+    // Place a solid 56x56 block directly between player and boss within hammer reach (98px).
+    sim.state.obstacles = [{ id: 1, x: 308, y: 196, w: 56, h: 56 }];
+    sim.state.player.x = 292;
+    sim.state.player.y = 224;
+    sim.state.player.facingX = 1;
+    sim.state.player.facingY = 0;
+
+    const blockedTarget = createEnemy(9201, 'boss', 380, 224, 1, 1, 1, 1, 'shooter', 0);
+    blockedTarget.spawnShieldTimer = 0;
+    const startHp = blockedTarget.hp;
+    sim.state.enemies = [blockedTarget];
+
+    sim.step(idleInput({ actionDown: true, actionJustPressed: true }));
+    assert.equal(blockedTarget.hp, startHp, 'War Hammer must not hit an enemy through a solid block');
+
+    // Removing the block allows the exact same swing to connect.
+    sim.state.obstacles = [];
+    while (sim.state.hitstopTimer > 0 || sim.state.player.attackCooldown > 0) {
+      sim.step(idleInput());
+    }
+    sim.step(idleInput({ actionDown: true, actionJustPressed: true }));
+    assert.ok(blockedTarget.hp < startHp, 'War Hammer should hit normally without a blocking wall');
   });
 });

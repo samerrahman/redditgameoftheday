@@ -116,9 +116,10 @@ function drawFrame(
   bctx.fillRect(7, 23, 10, 2);
   bctx.fillRect(8, 25, 8, 1);
 
-  const idleIdx = animate ? Math.floor(t * PREVIEW_IDLE_FPS) % 4 : 0;
+  const PREVIEW_IDLE_FRAMES = [0, 0, 2, 3] as const;
+  const idleIdx = animate ? PREVIEW_IDLE_FRAMES[Math.floor(t * PREVIEW_IDLE_FPS) % 4]! : 0;
   const hatIdx = animate ? Math.floor(t * PREVIEW_HAT_FPS) % 4 : 0;
-  const hatBobY = idleIdx === 1 ? 1 : 0;
+  const hatBobY = 0;
   const prefix = heroPrefix(look.costume);
   const heroRect = bundle.frames.get(`${prefix}_idle_${idleIdx}`) ?? bundle.frames.get('default_idle_0');
   const accId = accessoryIdOf(look.accessory);

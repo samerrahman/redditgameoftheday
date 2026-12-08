@@ -62,10 +62,20 @@ body {
   background: url('./assets/ui/menu_backdrop.png') center center / cover no-repeat;
   background-color: var(--stone-abyss);
   image-rendering: pixelated;
+  overflow-y: auto;
+}
+
+.splash-gate-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 100%;
 }
 
 .splash-card {
-  inline-size: min(540px, 100%);
+  inline-size: min(460px, 92vw);
   background: #201724;
   border: 24px solid transparent;
   border-radius: 0;
@@ -75,7 +85,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   box-shadow: none;
   image-rendering: pixelated;
 }
@@ -94,10 +104,10 @@ body {
 
 .menu-logo-art {
   display: block;
-  inline-size: min(450px, 100%);
+  inline-size: min(600px, 94vw);
   block-size: auto;
   image-rendering: pixelated;
-  filter: drop-shadow(0 3px 0 #120a14);
+  filter: drop-shadow(0 6px 0 #09050c);
 }
 
 .eyebrow-row {

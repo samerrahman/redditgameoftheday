@@ -564,31 +564,8 @@ function buildHazards(
       });
     });
   } else {
-    const dir = rng.next() < 0.5 ? 1 : -1;
-    hazards.push(
-      {
-        id: roomIndex * 100 + 1,
-        type: 'currents',
-        x: ARENA_W / 2,
-        y: cellCenter(0, 2).y,
-        w: CELL_SIZE * 4,
-        h: CELL_SIZE,
-        dirX: dir,
-        dirY: 0,
-        phaseOffset: 0,
-      },
-      {
-        id: roomIndex * 100 + 2,
-        type: 'currents',
-        x: ARENA_W / 2,
-        y: cellCenter(0, 3).y,
-        w: CELL_SIZE * 4,
-        h: CELL_SIZE,
-        dirX: -dir,
-        dirY: 0,
-        phaseOffset: 0,
-      },
-    );
+    // Slidey conveyor currents have been retired so floor hazards never push players mid-fight.
+    return [];
   }
   return hazards;
 }
@@ -877,7 +854,7 @@ export function buildDailyDungeonMap(
   const f = Math.max(1, Math.floor(floor));
   const scaling = getFloorScaling(f);
   const sizeRng = createDailyStream(utcDate, `floor-${f}-map`);
-  const totalRooms = Math.min(8, 5 + Math.floor((f - 1) / 2) + sizeRng.int(0, 1));
+  const totalRooms = Math.min(6, 4 + Math.floor((f - 1) / 3) + sizeRng.int(0, 1));
   const entranceMaxDoors = f === 1 ? 2 : 3;
   const requiredDeadEnds = totalRooms >= 6 ? 3 : 2;
 
@@ -1012,8 +989,8 @@ export function buildDailyDungeonMap(
   const nonDeadEnds = nodes.filter((n) => n.id !== 0 && degree(n) !== 1).sort(byDistDesc);
   const bossNode = deadEnds[0] ?? nonDeadEnds[0] ?? nodes[nodes.length - 1]!;
   const specialPool = [...deadEnds.filter((n) => n.id !== bossNode.id), ...nonDeadEnds.filter((n) => n.id !== bossNode.id)];
-  const eliteNode = nodes.length >= 5 ? specialPool[0] : undefined;
-  const gauntletNode = nodes.length >= 6 ? specialPool[1] : undefined;
+  const eliteNode = nodes.length >= 4 ? specialPool[0] : undefined;
+  const gauntletNode = nodes.length >= 5 ? specialPool[1] : undefined;
   const bossRoomId = bossNode.id;
   const extra = scaling.extraEnemies;
   const roster = getFloorRoster(f, utcDate);
@@ -1021,9 +998,9 @@ export function buildDailyDungeonMap(
   const second = roster[1] ?? sig;
   const centerSpawnY = Math.round(ARENA_H * 0.3);
   const forceChest = extraCrates > 0;
-  // Never spawn slidey conveyor currents on Floor 1.
+  // Never spawn slidey conveyor currents in rooms.
   const floorHazard: HazardType =
-    f === 1 && dailyHazard === 'currents'
+    dailyHazard === 'currents'
       ? sizeRng.next() < 0.5
         ? 'spikes'
         : 'barrels'
@@ -1050,7 +1027,7 @@ export function buildDailyDungeonMap(
         roomType: 'warmup',
         waves:
           f === 1
-            ? [wave([sig, sig]), wave([second, sig])]
+            ? [wave([sig, sig, second])]
             : [wave(withExtras(roomRng, [sig, second, pick()], f, extra, utcDate))],
         hazards: [],
         breakables: [],
@@ -1128,12 +1105,8 @@ export function buildDailyDungeonMap(
       };
     } else {
       const rewardType: RoomRewardType = roomRng.next() < 0.55 ? 'relics' : 'coin_cache';
-      const waveA = withExtras(roomRng, [sig, pick(), pick()], f, extra, utcDate);
-      const waveB = withExtras(roomRng, [second, pick(), sig], f, extra, utcDate);
-      const waves =
-        node.bfsDist <= 1 && f === 1
-          ? [wave(waveA)]
-          : [wave(waveA), wave(waveB)];
+      const waveA = withExtras(roomRng, [sig, second, pick()], f, extra, utcDate);
+      const waves = [wave(waveA)];
       node.blueprint = {
         roomIndex: node.roomIndex,
         roomType: 'escalation',
@@ -1153,7 +1126,7 @@ export function buildDailyDungeonMap(
       // Exactly one crate, chest or disguised Mimic per room, near the middle.
       const prop = buildRoomProp(propRng, node.roomIndex, occupiedCells, obstacles, {
         forceChest,
-        allowMimic: role === 'room',
+        allowMimic: role === 'room' && node.blueprint.waves.length <= 1,
       });
       node.blueprint.breakables = prop.breakables;
       if (prop.mimic) {

@@ -180,30 +180,59 @@ def shift_upper_breath(cell20: Image.Image) -> Image.Image:
 
 
 def make_step_walk_20(base20: Image.Image, side: str) -> Image.Image:
-    """Lift left or right foot 2px while grounding the opposite boot and raising the upper body 1px."""
+    """Keep upper body steady (dy=0) while scissoring legs wide horizontally and lifting active foot."""
     src = base20.load()
-    out = shift_img(base20, 0, -1)
+    out = base20.copy()
     px = out.load()
-    # Left foot x=3..9, right foot x=10..16 in 20x20
-    lifted_xs = range(3, 10) if side == "left" else range(10, 17)
-    planted_xs = range(10, 16) if side == "left" else range(4, 10)
 
-    # Lift the active leg up cleanly so open air shows beneath the raised sole (y=16..18 clear)
-    for x in lifted_xs:
-        top = src[x, 15]
-        mid = src[x, 16]
-        bot = src[x, 17]
-        if mid[3] >= 128 or bot[3] >= 128:
-            px[x, 14] = mid if mid[3] >= 128 else top
-            px[x, 15] = OUTLINE
-        px[x, 16] = (0, 0, 0, 0)
-        px[x, 17] = (0, 0, 0, 0)
-        px[x, 18] = (0, 0, 0, 0)
+    # Clear lower legs/boots (y=16..18) while leaving upper body & head (y=0..15) completely steady
+    for y in range(16, 19):
+        for x in range(20):
+            px[x, y] = (0, 0, 0, 0)
 
-    # Keep the planted boot firmly anchored on the baseline (y=16..17)
-    for x in planted_xs:
-        px[x, 16] = src[x, 16]
-        px[x, 17] = src[x, 17]
+    # Wide horizontal scissor: left boot steps -2px left, right boot steps +2px right
+    left_lift = -1 if side == "left" else 0
+    right_lift = -1 if side == "right" else 0
+
+    for y in (16, 17):
+        for x in range(3, 10):
+            c = src[x, y]
+            if c[3] >= 128 and 0 <= x - 2 < 20:
+                px[x - 2, y + left_lift] = c
+        for x in range(10, 17):
+            c = src[x, y]
+            if c[3] >= 128 and 0 <= x + 2 < 20:
+                px[x + 2, y + right_lift] = c
+
+    # Ground the planted sole on row 18 so stride depth reads even with a flat head
+    if side == "left":
+        for x in range(12, 18):
+            if src[x - 2, 17][3] >= 128:
+                px[x, 18] = OUTLINE
+    else:
+        for x in range(2, 8):
+            if src[x + 2, 17][3] >= 128:
+                px[x, 18] = OUTLINE
+    return out
+
+
+def make_pass_walk_20(base20: Image.Image) -> Image.Image:
+    """Passing contact frame (dy=0): keep head steady and pull both legs neatly together at center."""
+    src = base20.load()
+    out = base20.copy()
+    px = out.load()
+    for y in range(16, 19):
+        for x in range(20):
+            px[x, y] = (0, 0, 0, 0)
+    for y in (16, 17):
+        for x in range(4, 10):
+            c = src[x, y]
+            if c[3] >= 128 and x + 1 <= 9:
+                px[x + 1, y] = c
+        for x in range(10, 16):
+            c = src[x, y]
+            if c[3] >= 128 and x - 1 >= 10:
+                px[x - 1, y] = c
     return out
 
 
@@ -296,9 +325,9 @@ def build_crimson() -> dict[str, Image.Image]:
 
     idle1 = shift_upper_breath(idle0)
 
-    # Run cycle: left step + tail whip, contact squash, right step + tail dip, pass
+    # Run cycle: left scissor stride, passing center, right scissor stride, passing center (steady head)
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = make_pass_walk_20(idle0)
     run2 = make_step_walk_20(
         set_px(
             idle0,
@@ -314,6 +343,7 @@ def build_crimson() -> dict[str, Image.Image]:
         ),
         "right",
     )
+    run3 = make_pass_walk_20(set_px(idle0, [(9, 13, CRIMSON_PAL["y"])]))
     run3 = set_px(idle0, [(9, 13, CRIMSON_PAL["y"])])
 
     # Dash: lean forward (+1x), bandana tail sweeps briskly within x<=18
@@ -404,17 +434,17 @@ def build_forest() -> dict[str, Image.Image]:
 
     idle1 = shift_upper_breath(idle0)
 
-    # Run frames: cloak hem billows + quiver stays cleanly outlined
+    # Run frames: steady head + horizontal leg scissor stride
     run0 = make_step_walk_20(
         set_px(idle2, [(3, 15, FOREST_PAL["h"]), (15, 15, FOREST_PAL["f"])]),
         "left",
     )
-    run1 = shift_upper_breath(idle0)
+    run1 = make_pass_walk_20(idle0)
     run2 = make_step_walk_20(
         set_px(idle0, [(16, 14, FOREST_PAL["f"]), (12, 12, FOREST_PAL["z"])]),
         "right",
     )
-    run3 = set_px(idle0, [(12, 12, FOREST_PAL["y"])])
+    run3 = make_pass_walk_20(set_px(idle0, [(12, 12, FOREST_PAL["y"])]))
 
     # Dash & Charge
     dash0 = apply_rim_highlight(
@@ -495,14 +525,14 @@ def build_viking() -> dict[str, Image.Image]:
 
     idle1 = shift_upper_breath(idle0)
 
-    # Run frames
+    # Run frames: steady head + horizontal leg scissor stride
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = make_pass_walk_20(idle0)
     run2 = make_step_walk_20(
         set_px(idle0, [(1, 13, None), (2, 13, VIKING_PAL["#"]), (3, 14, VIKING_PAL["P"])]),
         "right",
     )
-    run3 = set_px(idle0, [(10, 14, VIKING_PAL["V"])])
+    run3 = make_pass_walk_20(set_px(idle0, [(10, 14, VIKING_PAL["V"])]))
 
     # Dash & Charge (use brushed steel c for rim so horns & helm stay crisp!)
     dash0 = apply_rim_highlight(
@@ -587,14 +617,14 @@ def build_royal() -> dict[str, Image.Image]:
 
     idle1 = shift_upper_breath(idle0)
 
-    # Run frames
+    # Run frames: steady head + horizontal leg scissor stride
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = make_pass_walk_20(idle0)
     run2 = make_step_walk_20(
         set_px(idle0, [(7, 9, ROYAL_PAL["e"]), (13, 9, ROYAL_PAL["e"]), (14, 14, ROYAL_PAL["p"])]),
         "right",
     )
-    run3 = set_px(idle0, [(10, 12, ROYAL_PAL["y"])])
+    run3 = make_pass_walk_20(set_px(idle0, [(10, 12, ROYAL_PAL["y"])]))
 
     # Dash & Charge
     dash0 = apply_rim_highlight(
@@ -689,9 +719,9 @@ def build_shadow() -> dict[str, Image.Image]:
 
     idle1 = shift_upper_breath(idle0)
 
-    # Run frames: crimson scarf whips horizontally/upward as shinobi sprints
+    # Run frames: crimson scarf whips horizontally while legs scissor with steady head
     run0 = make_step_walk_20(idle2, "left")
-    run1 = shift_upper_breath(idle0)
+    run1 = make_pass_walk_20(idle0)
     run2 = make_step_walk_20(
         set_px(
             idle0,
@@ -706,7 +736,7 @@ def build_shadow() -> dict[str, Image.Image]:
         ),
         "right",
     )
-    run3 = set_px(idle0, [(8, 8, SHADOW_PAL["q"]), (12, 8, SHADOW_PAL["q"])])
+    run3 = make_pass_walk_20(set_px(idle0, [(8, 8, SHADOW_PAL["q"]), (12, 8, SHADOW_PAL["q"])]))
 
     # Dash & Charge (use cool steel-indigo h on dash/charge0 so silhouette stays sleek!)
     dash0_base = shift_upper_breath(shift_img(idle0, 1, 0))

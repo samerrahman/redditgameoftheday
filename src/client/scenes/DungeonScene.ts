@@ -179,15 +179,12 @@ function getAccessoryId(cosmetic: CosmeticId): AccessoryId | null {
 function heroFrameBobPx(frameName: string): number {
   if (
     frameName.endsWith('_idle_1') ||
-    frameName.endsWith('_run_1') ||
     frameName.endsWith('_dash_0') ||
     frameName.endsWith('_charge_0')
   ) {
     return 1;
   }
   if (
-    frameName.endsWith('_run_0') ||
-    frameName.endsWith('_run_2') ||
     frameName.endsWith('_dash_1') ||
     frameName.endsWith('_charge_1')
   ) {
@@ -2519,6 +2516,7 @@ export class DungeonScene extends Phaser.Scene {
   private syncAfterimages(state: GameState): void {
     const heroAsset = getHeroAsset(state.player.costume);
     const facingLeft = state.player.facingX < -0.1;
+    const heroDepth = yDepth(state.player.y + 16);
     for (let i = 0; i < this.afterimagePool.length; i += 1) {
       const spr = this.afterimagePool[i];
       const img = state.afterimages[i];
@@ -2531,7 +2529,7 @@ export class DungeonScene extends Phaser.Scene {
       spr
         .setTexture(heroAsset.texture, `${heroAsset.prefix}_dash_0`)
         .setPosition(this.posPx(img.x), this.posPx(img.y))
-        .setDepth(yDepth(img.y + 16) - 0.05)
+        .setDepth(Math.min(yDepth(img.y + 16), heroDepth) - 0.15)
         .setFlipX(facingLeft)
         .setTint(hexNum(img.color))
         .setAlpha(alpha)
@@ -3117,44 +3115,32 @@ export class DungeonScene extends Phaser.Scene {
   } {
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
-    const cant = 0.24 * (1 - Math.max(0, sinA));
-    const facingNorth = sinA < -0.55;
-    const facingSouth = sinA > 0.55;
+    const perpX = -sinA;
+    const perpY = cosA;
+    const fwd = 9;
+    const spread = 15;
+    const cant = 0.16;
 
-    const mainDx = 17 + cosA * 5;
-    const mainDy = sinA * 8 + walkSway;
-    const mainOut = Math.atan2(sinA * 14, mainDx);
-    const mainDepth = facingNorth
-      ? heroDepth - 0.03
-      : facingSouth
-        ? heroDepth + 0.04
-        : cosA >= 0
-          ? heroDepth + 0.04
-          : heroDepth - 0.04;
+    const mainDx = cosA * fwd + perpX * spread + cosA * walkSway;
+    const mainDy = sinA * fwd + perpY * spread + sinA * walkSway;
+    const offDx = cosA * fwd - perpX * spread - cosA * walkSway;
+    const offDy = sinA * fwd - perpY * spread - sinA * walkSway;
 
-    const offDx = -17 + cosA * 5;
-    const offDy = sinA * 8 - walkSway;
-    const offOut = Math.atan2(sinA * 14, offDx);
-    const offDepth = facingNorth
-      ? heroDepth - 0.04
-      : facingSouth
-        ? heroDepth + 0.03
-        : cosA < 0
-          ? heroDepth + 0.04
-          : heroDepth - 0.04;
+    const mainDepth = mainDy < -2 ? heroDepth - 0.03 : heroDepth + 0.04;
+    const offDepth = offDy < -2 ? heroDepth - 0.04 : heroDepth + 0.03;
 
     return {
       main: {
         x: cx + mainDx,
-        y: cy + 4 + mainDy,
-        rot: mainOut - cant + Math.PI / 2,
+        y: cy + 2 + mainDy,
+        rot: angle - cant + Math.PI / 2,
         depth: mainDepth,
         scale: 2.65,
       },
       offhand: {
         x: cx + offDx,
-        y: cy + 4 + offDy,
-        rot: offOut + cant + Math.PI / 2,
+        y: cy + 2 + offDy,
+        rot: angle + cant + Math.PI / 2,
         depth: offDepth,
         scale: 2.65,
       },

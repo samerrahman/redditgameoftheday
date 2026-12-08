@@ -186,82 +186,69 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    # run_0: left leg kicked UP to y=14..15 (3px clear air below!), right leg planted back down to y=18
-    run0 = shift_img(idle2, 0, -1)
+    # run_0..run_3: TRUE horizontal leg-scissoring gait with steady head/torso (dy = 0, NO bounce!)
+    def _clear_hero_legs(img: Image.Image) -> Image.Image:
+        out = img.copy()
+        px = out.load()
+        for y in range(15, 19):
+            for x in range(20):
+                px[x, y] = (0, 0, 0, 0)
+        return out
+
+    # run_0 (Wide Scissor A): left leg kicks back-left (x=2..5, lifted 1px), right leg steps forward-right (x=13..16, planted)
     run0 = set_pixels(
-        run0,
+        _clear_hero_legs(idle2),
         [
-            # Left leg lifted high (boot y=14, outline y=15, empty y=16..18)
-            (4, 14, HERO_PAL["#"]),
-            (5, 14, HERO_PAL["b"]),
-            (6, 14, HERO_PAL["b"]),
-            (7, 14, HERO_PAL["B"]),
-            (8, 14, HERO_PAL["#"]),
-            (4, 15, HERO_PAL["#"]),
-            (5, 15, HERO_PAL["#"]),
-            (6, 15, HERO_PAL["#"]),
-            (7, 15, HERO_PAL["#"]),
-            (8, 15, HERO_PAL["#"]),
-            (9, 15, None),
-            (4, 16, None), (5, 16, None), (6, 16, None), (7, 16, None), (8, 16, None), (9, 16, None),
-            (4, 17, None), (5, 17, None), (6, 17, None), (7, 17, None), (8, 17, None), (9, 17, None),
-            (4, 18, None), (5, 18, None), (6, 18, None), (7, 18, None), (8, 18, None),
-            # Right leg grounded firmly at y=15..18
-            (11, 15, HERO_PAL["#"]), (12, 15, HERO_PAL["u"]), (13, 15, HERO_PAL["b"]), (14, 15, HERO_PAL["u"]), (15, 15, HERO_PAL["#"]),
-            (11, 16, HERO_PAL["#"]), (12, 16, HERO_PAL["b"]), (13, 16, HERO_PAL["B"]), (14, 16, HERO_PAL["b"]), (15, 16, HERO_PAL["#"]),
-            (11, 17, HERO_PAL["#"]), (12, 17, HERO_PAL["B"]), (13, 17, HERO_PAL["B"]), (14, 17, HERO_PAL["B"]), (15, 17, HERO_PAL["#"]),
-            (11, 18, HERO_PAL["#"]), (12, 18, HERO_PAL["#"]), (13, 18, HERO_PAL["#"]), (14, 18, HERO_PAL["#"]), (15, 18, HERO_PAL["#"]),
-            # Right arm pumps forward, left arm tucks back, scarf whips left
-            (16, 12, HERO_PAL["s"]),
-            (17, 12, HERO_PAL["#"]),
-            (16, 13, HERO_PAL["#"]),
-            (17, 13, None),
-            (3, 13, None),
-            (1, 11, HERO_PAL["#"]),
-            (2, 11, HERO_PAL["r"]),
+            (3, 15, HERO_PAL["#"]), (4, 15, HERO_PAL["u"]), (5, 15, HERO_PAL["u"]), (6, 15, HERO_PAL["#"]),
+            (7, 15, HERO_PAL["#"]), (8, 15, HERO_PAL["u"]), (11, 15, HERO_PAL["u"]), (12, 15, HERO_PAL["#"]),
+            (13, 15, HERO_PAL["#"]), (14, 15, HERO_PAL["u"]), (15, 15, HERO_PAL["u"]), (16, 15, HERO_PAL["#"]),
+            (2, 16, HERO_PAL["#"]), (3, 16, HERO_PAL["h"]), (4, 16, HERO_PAL["b"]), (5, 16, HERO_PAL["#"]),
+            (13, 16, HERO_PAL["#"]), (14, 16, HERO_PAL["b"]), (15, 16, HERO_PAL["h"]), (16, 16, HERO_PAL["#"]),
+            (2, 17, HERO_PAL["#"]), (3, 17, HERO_PAL["#"]), (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["#"]),
+            (13, 17, HERO_PAL["#"]), (14, 17, HERO_PAL["B"]), (15, 17, HERO_PAL["b"]), (16, 17, HERO_PAL["#"]),
+            (13, 18, HERO_PAL["#"]), (14, 18, HERO_PAL["#"]), (15, 18, HERO_PAL["#"]), (16, 18, HERO_PAL["#"]),
+            # Opposing arm swing: right arm punches forward, left arm tucks back, scarf flaps left
+            (16, 13, HERO_PAL["s"]), (17, 13, HERO_PAL["#"]), (16, 14, HERO_PAL["#"]), (17, 14, None),
+            (3, 14, None),
+            (1, 12, HERO_PAL["#"]), (2, 12, HERO_PAL["r"]),
         ],
     )
 
-    run1 = shift_upper_breath(idle0, anchor_y=16)
+    # run_1 (Passing Together): steady head + both legs pulled tight under center (x=6..13)
+    run1 = set_pixels(
+        _clear_hero_legs(idle0),
+        [
+            (5, 15, HERO_PAL["#"]), (6, 15, HERO_PAL["u"]), (7, 15, HERO_PAL["u"]), (8, 15, HERO_PAL["u"]),
+            (9, 15, HERO_PAL["#"]), (10, 15, HERO_PAL["#"]),
+            (11, 15, HERO_PAL["u"]), (12, 15, HERO_PAL["u"]), (13, 15, HERO_PAL["u"]), (14, 15, HERO_PAL["#"]),
+            (6, 16, HERO_PAL["#"]), (7, 16, HERO_PAL["b"]), (8, 16, HERO_PAL["h"]), (9, 16, HERO_PAL["#"]),
+            (10, 16, HERO_PAL["#"]), (11, 16, HERO_PAL["h"]), (12, 16, HERO_PAL["b"]), (13, 16, HERO_PAL["#"]),
+            (6, 17, HERO_PAL["#"]), (7, 17, HERO_PAL["B"]), (8, 17, HERO_PAL["b"]), (9, 17, HERO_PAL["#"]),
+            (10, 17, HERO_PAL["#"]), (11, 17, HERO_PAL["b"]), (12, 17, HERO_PAL["B"]), (13, 17, HERO_PAL["#"]),
+            (6, 18, HERO_PAL["#"]), (7, 18, HERO_PAL["#"]), (8, 18, HERO_PAL["#"]), (9, 18, HERO_PAL["#"]),
+            (10, 18, HERO_PAL["#"]), (11, 18, HERO_PAL["#"]), (12, 18, HERO_PAL["#"]), (13, 18, HERO_PAL["#"]),
+        ],
+    )
 
-    # run_2: right leg kicked UP to y=14..15 (3px clear air below!), left leg planted down to y=18
-    run2 = shift_img(idle0, 0, -1)
+    # run_2 (Wide Scissor B): left leg planted forward-left (x=3..6), right leg kicks back-right (x=14..17, lifted 1px)
     run2 = set_pixels(
-        run2,
+        _clear_hero_legs(idle0),
         [
-            # Left leg grounded firmly at y=15..18
-            (4, 15, HERO_PAL["#"]), (5, 15, HERO_PAL["u"]), (6, 15, HERO_PAL["b"]), (7, 15, HERO_PAL["u"]), (8, 15, HERO_PAL["#"]),
-            (4, 16, HERO_PAL["#"]), (5, 16, HERO_PAL["b"]), (6, 16, HERO_PAL["B"]), (7, 16, HERO_PAL["b"]), (8, 16, HERO_PAL["#"]),
-            (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["B"]), (6, 17, HERO_PAL["B"]), (7, 17, HERO_PAL["B"]), (8, 17, HERO_PAL["#"]),
-            (4, 18, HERO_PAL["#"]), (5, 18, HERO_PAL["#"]), (6, 18, HERO_PAL["#"]), (7, 18, HERO_PAL["#"]), (8, 18, HERO_PAL["#"]),
-            # Right leg lifted high (boot y=14, outline y=15, empty y=16..18)
-            (10, 15, None),
-            (11, 14, HERO_PAL["#"]),
-            (12, 14, HERO_PAL["B"]),
-            (13, 14, HERO_PAL["b"]),
-            (14, 14, HERO_PAL["b"]),
-            (15, 14, HERO_PAL["#"]),
-            (11, 15, HERO_PAL["#"]),
-            (12, 15, HERO_PAL["#"]),
-            (13, 15, HERO_PAL["#"]),
-            (14, 15, HERO_PAL["#"]),
-            (15, 15, HERO_PAL["#"]),
-            (10, 16, None), (11, 16, None), (12, 16, None), (13, 16, None), (14, 16, None), (15, 16, None),
-            (10, 17, None), (11, 17, None), (12, 17, None), (13, 17, None), (14, 17, None), (15, 17, None),
-            (11, 18, None), (12, 18, None), (13, 18, None), (14, 18, None), (15, 18, None),
-            # Left arm pumps forward, right arm tucks back, scarf streams left
-            (2, 12, HERO_PAL["#"]),
-            (3, 12, HERO_PAL["s"]),
-            (3, 13, HERO_PAL["#"]),
-            (16, 13, None),
-            (1, 10, HERO_PAL["#"]),
-            (2, 10, HERO_PAL["r"]),
-            (1, 11, HERO_PAL["#"]),
-            (2, 11, HERO_PAL["R"]),
+            (3, 15, HERO_PAL["#"]), (4, 15, HERO_PAL["u"]), (5, 15, HERO_PAL["u"]), (6, 15, HERO_PAL["#"]),
+            (7, 15, HERO_PAL["#"]), (8, 15, HERO_PAL["u"]), (11, 15, HERO_PAL["u"]), (12, 15, HERO_PAL["#"]),
+            (13, 15, HERO_PAL["#"]), (14, 15, HERO_PAL["u"]), (15, 15, HERO_PAL["u"]), (16, 15, HERO_PAL["#"]),
+            (3, 16, HERO_PAL["#"]), (4, 16, HERO_PAL["h"]), (5, 16, HERO_PAL["b"]), (6, 16, HERO_PAL["#"]),
+            (14, 16, HERO_PAL["#"]), (15, 16, HERO_PAL["b"]), (16, 16, HERO_PAL["h"]), (17, 16, HERO_PAL["#"]),
+            (3, 17, HERO_PAL["#"]), (4, 17, HERO_PAL["b"]), (5, 17, HERO_PAL["B"]), (6, 17, HERO_PAL["#"]),
+            (14, 17, HERO_PAL["#"]), (15, 17, HERO_PAL["#"]), (16, 17, HERO_PAL["#"]), (17, 17, HERO_PAL["#"]),
+            (3, 18, HERO_PAL["#"]), (4, 18, HERO_PAL["#"]), (5, 18, HERO_PAL["#"]), (6, 18, HERO_PAL["#"]),
+            # Left arm punches forward, right arm tucks back, scarf streams
+            (2, 13, HERO_PAL["#"]), (3, 13, HERO_PAL["s"]), (3, 14, HERO_PAL["#"]), (16, 14, None),
+            (1, 11, HERO_PAL["#"]), (2, 11, HERO_PAL["r"]), (1, 12, HERO_PAL["#"]), (2, 12, HERO_PAL["R"]),
         ],
     )
 
-    run3 = idle0.copy()
+    run3 = run1.copy()
 
     # Dynamic forward lunge stance (dash_0/1) & ready charge (charge_0/1)
     dash0_base = shift_upper_breath(shift_img(idle2, 1, 0), anchor_y=16)
@@ -409,62 +396,53 @@ def _build_yeti_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    # run_0: left stomp lifted 2px (clear air underneath!), right foot grounded down to y=18
-    run0 = shift_img(idle0, 0, -1)
+    # run_0..run_3: steady Yeti torso (dy=0) with scissoring stomps + arm swing
     run0 = set_pixels(
-        run0,
+        idle0,
         [
-            # Left leg lifted cleanly to y=15, empty y=16..18
-            (4, 15, YETI_PAL["#"]),
-            (5, 15, YETI_PAL["C"]),
-            (6, 15, YETI_PAL["f"]),
-            (7, 15, YETI_PAL["#"]),
-            (3, 16, None), (4, 16, YETI_PAL["#"]), (5, 16, YETI_PAL["#"]), (6, 16, YETI_PAL["#"]), (7, 16, None),
-            (3, 17, None), (4, 17, None), (5, 17, None), (6, 17, None), (7, 17, None),
-            # Right foot planted firmly down to y=18
-            (12, 16, YETI_PAL["#"]), (13, 16, YETI_PAL["f"]), (14, 16, YETI_PAL["S"]), (15, 16, YETI_PAL["#"]),
-            (12, 17, YETI_PAL["#"]), (13, 17, YETI_PAL["S"]), (14, 17, YETI_PAL["S"]), (15, 17, YETI_PAL["#"]),
-            (12, 18, YETI_PAL["#"]), (13, 18, YETI_PAL["#"]), (14, 18, YETI_PAL["#"]), (15, 18, YETI_PAL["#"]),
-            # Left arm tucked back (higher)
-            (1, 13, None),
-            (2, 13, YETI_PAL["#"]),
-            (2, 14, YETI_PAL["#"]),
-            (3, 14, None),
-            # Right arm reaches outward/down
-            (17, 12, YETI_PAL["f"]),
-            (18, 12, YETI_PAL["#"]),
-            (17, 13, YETI_PAL["s"]),
-            (18, 13, YETI_PAL["#"]),
-            (17, 14, YETI_PAL["#"]),
-            (18, 14, None),
+            # Left leg kicks out left & up 1px, right leg stomps out right to y=18, open center
+            (4, 15, YETI_PAL["w"]), (5, 15, YETI_PAL["f"]),
+            (3, 16, YETI_PAL["#"]), (4, 16, YETI_PAL["C"]), (5, 16, YETI_PAL["f"]), (6, 16, YETI_PAL["#"]),
+            (7, 16, None), (8, 16, None),
+            (3, 17, YETI_PAL["#"]), (4, 17, YETI_PAL["#"]), (5, 17, YETI_PAL["#"]), (6, 17, YETI_PAL["#"]),
+            (7, 17, None), (8, 17, None),
+            (13, 16, YETI_PAL["#"]), (14, 16, YETI_PAL["f"]), (15, 16, YETI_PAL["S"]), (16, 16, YETI_PAL["#"]),
+            (13, 17, YETI_PAL["#"]), (14, 17, YETI_PAL["S"]), (15, 17, YETI_PAL["S"]), (16, 17, YETI_PAL["#"]),
+            (13, 18, YETI_PAL["#"]), (14, 18, YETI_PAL["#"]), (15, 18, YETI_PAL["#"]), (16, 18, YETI_PAL["#"]),
+            (1, 14, None), (2, 14, YETI_PAL["#"]), (2, 15, YETI_PAL["#"]), (3, 15, None),
+            (17, 13, YETI_PAL["f"]), (18, 13, YETI_PAL["#"]), (17, 14, YETI_PAL["s"]), (18, 14, YETI_PAL["#"]),
         ],
     )
 
-    run1 = shift_upper_breath(idle0, anchor_y=17)
+    run1 = set_pixels(
+        idle0,
+        [
+            (3, 16, None), (4, 16, None), (15, 16, None), (16, 16, None),
+            (3, 17, None), (4, 17, None), (5, 17, None), (14, 17, None), (15, 17, None), (16, 17, None),
+            (6, 16, YETI_PAL["#"]), (7, 16, YETI_PAL["C"]), (8, 16, YETI_PAL["f"]), (9, 16, YETI_PAL["#"]),
+            (10, 16, YETI_PAL["#"]), (11, 16, YETI_PAL["f"]), (12, 16, YETI_PAL["S"]), (13, 16, YETI_PAL["#"]),
+            (6, 17, YETI_PAL["#"]), (7, 17, YETI_PAL["f"]), (8, 17, YETI_PAL["S"]), (9, 17, YETI_PAL["#"]),
+            (10, 17, YETI_PAL["#"]), (11, 17, YETI_PAL["S"]), (12, 17, YETI_PAL["S"]), (13, 17, YETI_PAL["#"]),
+            (6, 18, YETI_PAL["#"]), (7, 18, YETI_PAL["#"]), (8, 18, YETI_PAL["#"]), (9, 18, YETI_PAL["#"]),
+            (10, 18, YETI_PAL["#"]), (11, 18, YETI_PAL["#"]), (12, 18, YETI_PAL["#"]), (13, 18, YETI_PAL["#"]),
+        ],
+    )
 
-    # run_2: right stomp lifted 2px (clear air underneath!), left foot grounded down to y=18
-    run2 = shift_img(idle2, 0, -1)
     run2 = set_pixels(
-        run2,
+        idle2,
         [
-            # Left foot planted firmly down to y=18
-            (4, 16, YETI_PAL["#"]), (5, 16, YETI_PAL["C"]), (6, 16, YETI_PAL["f"]), (7, 16, YETI_PAL["#"]),
-            (4, 17, YETI_PAL["#"]), (5, 17, YETI_PAL["f"]), (6, 17, YETI_PAL["S"]), (7, 17, YETI_PAL["#"]),
-            (4, 18, YETI_PAL["#"]), (5, 18, YETI_PAL["#"]), (6, 18, YETI_PAL["#"]), (7, 18, YETI_PAL["#"]),
-            # Right leg lifted cleanly to y=15, empty y=16..18
-            (12, 15, YETI_PAL["#"]),
-            (13, 15, YETI_PAL["f"]),
-            (14, 15, YETI_PAL["S"]),
-            (15, 15, YETI_PAL["#"]),
-            (12, 16, None), (13, 16, YETI_PAL["#"]), (14, 16, YETI_PAL["#"]), (15, 16, YETI_PAL["#"]), (16, 16, None),
-            (12, 17, None), (13, 17, None), (14, 17, None), (15, 17, None), (16, 17, None),
-            # Left arm swings wide forward
-            (0, 12, YETI_PAL["#"]),
-            (1, 12, YETI_PAL["w"]),
-            (0, 13, YETI_PAL["#"]),
-            (1, 13, YETI_PAL["f"]),
+            (3, 16, YETI_PAL["#"]), (4, 16, YETI_PAL["C"]), (5, 16, YETI_PAL["f"]), (6, 16, YETI_PAL["#"]),
+            (3, 17, YETI_PAL["#"]), (4, 17, YETI_PAL["f"]), (5, 17, YETI_PAL["S"]), (6, 17, YETI_PAL["#"]),
+            (3, 18, YETI_PAL["#"]), (4, 18, YETI_PAL["#"]), (5, 18, YETI_PAL["#"]), (6, 18, YETI_PAL["#"]),
+            (12, 16, None), (13, 16, None),
+            (14, 16, YETI_PAL["#"]), (15, 16, YETI_PAL["f"]), (16, 16, YETI_PAL["S"]), (17, 16, YETI_PAL["#"]),
+            (12, 17, None), (13, 17, None),
+            (14, 17, YETI_PAL["#"]), (15, 17, YETI_PAL["#"]), (16, 17, YETI_PAL["#"]), (17, 17, YETI_PAL["#"]),
+            (0, 13, YETI_PAL["#"]), (1, 13, YETI_PAL["w"]), (0, 14, YETI_PAL["#"]), (1, 14, YETI_PAL["f"]),
         ],
     )
+
+    run3 = run1.copy()
 
     run3 = idle0.copy()
 
@@ -608,33 +586,43 @@ def _build_gold_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    # run_0: lift left sabaton 2px while right sabaton stays grounded at y=18
-    run0 = shift_img(idle2, 0, -1)
+    # run_0..run_3: steady paladin torso (dy=0) with horizontal leg-scissoring sabatons
     run0 = set_pixels(
-        run0,
+        idle2,
         [
-            (5, 15, GOLD_PAL["#"]), (6, 15, GOLD_PAL["g"]), (7, 15, GOLD_PAL["G"]), (8, 15, GOLD_PAL["#"]),
-            (5, 16, None), (6, 16, GOLD_PAL["#"]), (7, 16, GOLD_PAL["#"]), (8, 16, None),
-            (5, 17, None), (6, 17, None), (7, 17, None), (8, 17, None),
-            (11, 17, GOLD_PAL["#"]), (12, 17, GOLD_PAL["G"]), (13, 17, GOLD_PAL["g"]), (14, 17, GOLD_PAL["#"]),
-            (12, 18, GOLD_PAL["#"]), (13, 18, GOLD_PAL["#"]),
+            (4, 15, GOLD_PAL["#"]), (5, 15, GOLD_PAL["g"]), (6, 15, GOLD_PAL["G"]),
+            (4, 16, GOLD_PAL["#"]), (5, 16, GOLD_PAL["g"]), (6, 16, GOLD_PAL["G"]), (7, 16, GOLD_PAL["#"]),
+            (8, 16, None),
+            (4, 17, GOLD_PAL["#"]), (5, 17, GOLD_PAL["#"]), (6, 17, GOLD_PAL["#"]), (7, 17, GOLD_PAL["#"]),
+            (8, 17, None),
+            (5, 18, None), (6, 18, None), (7, 18, None), (8, 18, None),
+            (11, 17, None), (12, 17, GOLD_PAL["#"]), (13, 17, GOLD_PAL["G"]), (14, 17, GOLD_PAL["g"]), (15, 17, GOLD_PAL["#"]),
+            (12, 18, GOLD_PAL["#"]), (13, 18, GOLD_PAL["#"]), (14, 18, GOLD_PAL["#"]), (15, 18, GOLD_PAL["#"]),
         ],
     )
 
-    run1 = shift_upper_breath(idle0, anchor_y=17)
+    run1 = set_pixels(
+        idle0,
+        [
+            (5, 17, None), (6, 17, GOLD_PAL["#"]), (7, 17, GOLD_PAL["g"]), (8, 17, GOLD_PAL["G"]), (9, 17, GOLD_PAL["#"]),
+            (10, 17, GOLD_PAL["#"]), (11, 17, GOLD_PAL["G"]), (12, 17, GOLD_PAL["g"]), (13, 17, GOLD_PAL["#"]), (14, 17, None),
+            (5, 18, None), (6, 18, GOLD_PAL["#"]), (7, 18, GOLD_PAL["#"]), (8, 18, GOLD_PAL["#"]), (9, 18, GOLD_PAL["#"]),
+            (10, 18, GOLD_PAL["#"]), (11, 18, GOLD_PAL["#"]), (12, 18, GOLD_PAL["#"]), (13, 18, GOLD_PAL["#"]), (14, 18, None),
+        ],
+    )
 
-    # run_2: lift right sabaton 2px while left sabaton stays grounded at y=18
-    run2 = shift_img(idle0, 0, -1)
     run2 = set_pixels(
-        run2,
+        idle0,
         [
-            (5, 17, GOLD_PAL["#"]), (6, 17, GOLD_PAL["g"]), (7, 17, GOLD_PAL["G"]), (8, 17, GOLD_PAL["#"]),
-            (6, 18, GOLD_PAL["#"]), (7, 18, GOLD_PAL["#"]),
-            (11, 15, GOLD_PAL["#"]), (12, 15, GOLD_PAL["G"]), (13, 15, GOLD_PAL["o"]), (14, 15, GOLD_PAL["#"]),
-            (11, 16, None), (12, 16, GOLD_PAL["#"]), (13, 16, GOLD_PAL["#"]), (14, 16, None),
-            (11, 17, None), (12, 17, None), (13, 17, None), (14, 17, None),
+            (4, 17, GOLD_PAL["#"]), (5, 17, GOLD_PAL["g"]), (6, 17, GOLD_PAL["G"]), (7, 17, GOLD_PAL["#"]), (8, 17, None),
+            (4, 18, GOLD_PAL["#"]), (5, 18, GOLD_PAL["#"]), (6, 18, GOLD_PAL["#"]), (7, 18, GOLD_PAL["#"]), (8, 18, None),
+            (11, 16, None), (12, 16, None), (13, 16, GOLD_PAL["#"]), (14, 16, GOLD_PAL["G"]), (15, 16, GOLD_PAL["o"]), (16, 16, GOLD_PAL["#"]),
+            (11, 17, None), (12, 17, None), (13, 17, GOLD_PAL["#"]), (14, 17, GOLD_PAL["#"]), (15, 17, GOLD_PAL["#"]), (16, 17, GOLD_PAL["#"]),
+            (11, 18, None), (12, 18, None), (13, 18, None), (14, 18, None),
         ],
     )
+
+    run3 = run1.copy()
 
     run3 = idle0.copy()
 
@@ -792,31 +780,42 @@ def _build_skeleton_frames() -> dict[str, Image.Image]:
         ],
     )
 
-    run0 = shift_img(idle2, 0, -1)
+    # run_0..run_3: steady skeleton skull/ribs (dy=0) with horizontal leg-scissoring stride
     run0 = set_pixels(
-        run0,
+        idle2,
         [
-            (6, 15, SKEL_PAL["#"]), (7, 15, SKEL_PAL["b"]), (8, 15, SKEL_PAL["l"]),
-            (6, 16, SKEL_PAL["#"]), (7, 16, SKEL_PAL["#"]), (8, 16, SKEL_PAL["#"]),
-            (6, 17, None), (7, 17, None), (8, 17, None), (9, 17, None),
-            (11, 17, SKEL_PAL["l"]), (12, 17, SKEL_PAL["L"]), (13, 17, SKEL_PAL["#"]),
-            (11, 18, SKEL_PAL["#"]), (12, 18, SKEL_PAL["#"]), (13, 18, SKEL_PAL["#"]),
+            (4, 15, SKEL_PAL["#"]), (5, 15, SKEL_PAL["b"]), (6, 15, SKEL_PAL["l"]),
+            (4, 16, SKEL_PAL["#"]), (5, 16, SKEL_PAL["b"]), (6, 16, SKEL_PAL["l"]), (7, 16, SKEL_PAL["#"]), (8, 16, None),
+            (4, 17, SKEL_PAL["#"]), (5, 17, SKEL_PAL["#"]), (6, 17, SKEL_PAL["#"]), (7, 17, SKEL_PAL["#"]), (8, 17, None),
+            (6, 18, None), (7, 18, None), (8, 18, None),
+            (11, 16, None), (12, 16, SKEL_PAL["#"]), (13, 16, SKEL_PAL["l"]), (14, 16, SKEL_PAL["L"]), (15, 16, SKEL_PAL["#"]),
+            (11, 17, None), (12, 17, SKEL_PAL["#"]), (13, 17, SKEL_PAL["L"]), (14, 17, SKEL_PAL["L"]), (15, 17, SKEL_PAL["#"]),
+            (12, 18, SKEL_PAL["#"]), (13, 18, SKEL_PAL["#"]), (14, 18, SKEL_PAL["#"]), (15, 18, SKEL_PAL["#"]),
         ],
     )
 
-    run1 = shift_upper_breath(idle0, anchor_y=17)
+    run1 = set_pixels(
+        idle0,
+        [
+            (6, 16, SKEL_PAL["#"]), (7, 16, SKEL_PAL["b"]), (8, 16, SKEL_PAL["l"]), (9, 16, SKEL_PAL["#"]),
+            (10, 16, SKEL_PAL["#"]), (11, 16, SKEL_PAL["l"]), (12, 16, SKEL_PAL["L"]), (13, 16, SKEL_PAL["#"]),
+            (6, 17, SKEL_PAL["#"]), (7, 17, SKEL_PAL["#"]), (8, 17, SKEL_PAL["#"]), (9, 17, SKEL_PAL["#"]),
+            (10, 17, SKEL_PAL["#"]), (11, 17, SKEL_PAL["#"]), (12, 17, SKEL_PAL["#"]), (13, 17, SKEL_PAL["#"]),
+        ],
+    )
 
-    run2 = shift_img(idle0, 0, -1)
     run2 = set_pixels(
-        run2,
+        idle0,
         [
-            (6, 17, SKEL_PAL["#"]), (7, 17, SKEL_PAL["b"]), (8, 17, SKEL_PAL["l"]),
-            (6, 18, SKEL_PAL["#"]), (7, 18, SKEL_PAL["#"]), (8, 18, SKEL_PAL["#"]),
-            (11, 15, SKEL_PAL["l"]), (12, 15, SKEL_PAL["L"]), (13, 15, SKEL_PAL["#"]),
-            (10, 16, None), (11, 16, SKEL_PAL["#"]), (12, 16, SKEL_PAL["#"]), (13, 16, SKEL_PAL["#"]),
-            (10, 17, None), (11, 17, None), (12, 17, None), (13, 17, None),
+            (4, 16, SKEL_PAL["#"]), (5, 16, SKEL_PAL["b"]), (6, 16, SKEL_PAL["l"]), (7, 16, SKEL_PAL["#"]), (8, 16, None),
+            (4, 17, SKEL_PAL["#"]), (5, 17, SKEL_PAL["l"]), (6, 17, SKEL_PAL["b"]), (7, 17, SKEL_PAL["#"]), (8, 17, None),
+            (4, 18, SKEL_PAL["#"]), (5, 18, SKEL_PAL["#"]), (6, 18, SKEL_PAL["#"]), (7, 18, SKEL_PAL["#"]),
+            (11, 16, None), (12, 16, None), (13, 16, SKEL_PAL["l"]), (14, 16, SKEL_PAL["L"]), (15, 16, SKEL_PAL["#"]),
+            (11, 17, None), (12, 17, None), (13, 17, SKEL_PAL["#"]), (14, 17, SKEL_PAL["#"]), (15, 17, SKEL_PAL["#"]),
         ],
     )
+
+    run3 = run1.copy()
 
     run3 = idle0.copy()
 
@@ -1039,7 +1038,7 @@ def render_preview(out_path: Path = SCRATCH_PREVIEW, scale: int = 6) -> Image.Im
     part_b = build_part_b()
     hero = build_default_hero()
 
-    cols_suffixes = ["idle_0", "idle_2", "run_0", "run_2", "dash_0", "charge_0"]
+    cols_suffixes = ["idle_0", "run_0", "run_1", "run_2", "run_3", "dash_0"]
     rows_prefixes = [
         ("costume_yeti", part_b),
         ("costume_gold", part_b),
