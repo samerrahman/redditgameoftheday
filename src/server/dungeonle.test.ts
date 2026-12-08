@@ -867,12 +867,14 @@ void describe('Coins, gems, streaks, titles & leaderboard', () => {
 
   void it('earns titles from the deepest floor ever reached', () => {
     assert.equal(getPlayerTitle(0).title, 'Fresh Recruit');
-    assert.equal(getPlayerTitle(1).title, 'Fresh Recruit');
-    assert.equal(getPlayerTitle(2).title, 'Dungeon Delver');
-    assert.equal(getPlayerTitle(5).title, 'Depth Stalker');
-    assert.equal(getPlayerTitle(10).title, 'Dungeon Legend');
-    assert.equal(getPlayerTitle(10).next, null);
-    assert.equal(getPlayerTitle(3).next?.minFloor, 5);
+    assert.equal(getPlayerTitle(2).title, 'Fresh Recruit');
+    assert.equal(getPlayerTitle(3).title, 'Dungeon Delver');
+    assert.equal(getPlayerTitle(5).title, 'Crypt Raider');
+    assert.equal(getPlayerTitle(8).title, 'Depth Stalker');
+    assert.equal(getPlayerTitle(12).title, 'Abyss Walker');
+    assert.equal(getPlayerTitle(16).title, 'Dungeon Legend');
+    assert.equal(getPlayerTitle(16).next, null);
+    assert.equal(getPlayerTitle(5).next?.minFloor, 8);
   });
 
   void it('ranks the leaderboard by deepest floor, then rooms, then time', () => {

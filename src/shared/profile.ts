@@ -81,11 +81,11 @@ export type PlayerTitle = { title: string; minFloor: number };
 
 export const PLAYER_TITLES: readonly PlayerTitle[] = [
   { title: 'Fresh Recruit', minFloor: 0 },
-  { title: 'Dungeon Delver', minFloor: 2 },
-  { title: 'Crypt Raider', minFloor: 3 },
-  { title: 'Depth Stalker', minFloor: 5 },
-  { title: 'Abyss Walker', minFloor: 7 },
-  { title: 'Dungeon Legend', minFloor: 10 },
+  { title: 'Dungeon Delver', minFloor: 3 },
+  { title: 'Crypt Raider', minFloor: 5 },
+  { title: 'Depth Stalker', minFloor: 8 },
+  { title: 'Abyss Walker', minFloor: 12 },
+  { title: 'Dungeon Legend', minFloor: 16 },
 ];
 
 export function getPlayerTitle(bestFloor: number): {
