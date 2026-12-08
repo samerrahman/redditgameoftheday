@@ -2557,7 +2557,7 @@ button:focus-visible {
 
 .menu-logo-art {
   display: block;
-  inline-size: min(416px, 100%);
+  inline-size: min(450px, 100%);
   block-size: auto;
   image-rendering: pixelated;
   filter: drop-shadow(0 3px 0 #120a14);
@@ -2570,7 +2570,7 @@ button:focus-visible {
 }
 
 .start-card {
-  inline-size: min(520px, 100%);
+  inline-size: min(540px, 100%);
   background: #1c1222;
   border: 24px solid transparent;
   border-radius: 0;

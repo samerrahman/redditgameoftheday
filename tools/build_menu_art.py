@@ -19,7 +19,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "public" / "assets" / "ui"
 SCRATCH_PREVIEW = Path(
-    "/Users/Samer/.gemini/antigravity/brain/9053eff6-a3d7-45e1-ba69-25fdfecb07be/scratch/menu_art_preview.png"
+    "/Users/Samer/.gemini/antigravity/brain/681e0dd1-392e-45a9-b08c-5ca9e857fe94/scratch/menu_art_preview.png"
 )
 
 Color = tuple[int, int, int, int]
@@ -110,165 +110,131 @@ def draw_rivet(px, w: int, h: int, rx: int, ry: int, bright: bool = True) -> Non
 
 
 # ---------------------------------------------------------------------------
-# 1. Carved DUNGEONLE Pixel Logo (208 x 48)
+# 1. Carved DUNGEONLE Pixel Logo (150 x 38) — rendered at exact 3x (450 x 114)
 # ---------------------------------------------------------------------------
 
-GLYPHS_16: dict[str, list[str]] = {
+GLYPHS_11: dict[str, list[str]] = {
     "D": [
-        "#########..",
-        "##########.",
-        "###########",
-        "###....####",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###....####",
-        "###########",
-        "##########.",
-        "#########..",
+        "######..",
+        "#######.",
+        "########",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "########",
+        "#######.",
+        "######..",
     ],
     "U": [
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "###.....###",
-        "####...####",
-        "###########",
-        ".#########.",
-        "..#######..",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "########",
+        ".######.",
+        "..####..",
     ],
     "N": [
-        "####.....###",
-        "#####....###",
-        "#####....###",
-        "######...###",
-        "######...###",
-        "###.###..###",
-        "###.###..###",
-        "###..###.###",
-        "###..###.###",
-        "###...######",
-        "###...######",
-        "###....#####",
-        "###....#####",
-        "###.....####",
-        "###.....####",
-        "###......###",
+        "###...##",
+        "####..##",
+        "####..##",
+        "##.##.##",
+        "##.##.##",
+        "##.##.##",
+        "##..####",
+        "##..####",
+        "##...###",
+        "##...###",
+        "##....##",
     ],
     "G": [
-        "..#########.",
-        ".###########",
-        "############",
-        "####.....###",
-        "###......###",
-        "###.........",
-        "###.........",
-        "###...######",
-        "###...######",
-        "###...######",
-        "###......###",
-        "###......###",
-        "####....####",
-        "############",
-        ".###########",
-        "..#########.",
+        ".######.",
+        "########",
+        "##....##",
+        "##......",
+        "##......",
+        "##..####",
+        "##..####",
+        "##....##",
+        "##....##",
+        "########",
+        ".######.",
     ],
     "E": [
-        "##########",
-        "##########",
-        "##########",
-        "###.......",
-        "###.......",
-        "###.......",
-        "########..",
-        "########..",
-        "########..",
-        "###.......",
-        "###.......",
-        "###.......",
-        "###.......",
-        "##########",
-        "##########",
-        "##########",
+        "#######",
+        "#######",
+        "##.....",
+        "##.....",
+        "#####..",
+        "#####..",
+        "##.....",
+        "##.....",
+        "##.....",
+        "#######",
+        "#######",
     ],
     "O": [
-        "..########..",
-        ".##########.",
-        "############",
-        "####....####",
-        "###......###",
-        "###......###",
-        "###......###",
-        "###......###",
-        "###......###",
-        "###......###",
-        "###......###",
-        "###......###",
-        "####....####",
-        "############",
-        ".##########.",
-        "..########..",
+        ".######.",
+        "########",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "##....##",
+        "########",
+        ".######.",
     ],
     "L": [
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "###......",
-        "#########",
-        "#########",
-        "#########",
+        "##....",
+        "##....",
+        "##....",
+        "##....",
+        "##....",
+        "##....",
+        "##....",
+        "##....",
+        "##....",
+        "######",
+        "######",
     ],
 }
 
 
 def _draw_crest(im: Image.Image) -> None:
-    """Draw high-craft crossed steel broadswords + crowned brass-rimmed ruby shield (x=2..43, y=2..45)."""
+    """Draw chunky crossed steel broadswords + crowned brass-rimmed ruby shield (cx=16)."""
     w, h = im.size
     px = im.load()
 
-    cx = 22
+    cx = 16
 
     # --- Layer 1: Crossed Broadswords (behind shield) ---
     def draw_blade(side: int) -> None:
         # side = -1 for top-left->bottom-right, +1 for top-right->bottom-left
-        x_start = 6 if side == -1 else 38
-        y_start = 5
+        x_start = 5 if side == -1 else 27
+        y_start = 4
         dx_step = 1 if side == -1 else -1
 
         # Sharp forged blade tip
         tip_x = x_start - dx_step
         tip_y = y_start - 1
         for ox, oy in ((0, 0), (dx_step, 0), (0, 1)):
-            px[tip_x + ox, tip_y + oy] = INK
+            if 0 <= tip_x + ox < w and 0 <= tip_y + oy < h:
+                px[tip_x + ox, tip_y + oy] = INK
 
-        for t in range(0, 29):
+        for t in range(0, 22):
             bx = x_start + dx_step * t
             by = y_start + t
             for off, col in (
                 (-2 * dx_step, INK),
-                (-1 * dx_step, STEEL_SHINE if t < 11 else STEEL_LIT),
+                (-1 * dx_step, STEEL_SHINE if t < 9 else STEEL_LIT),
                 (0, STEEL_LIT if side == -1 else STEEL_MID),
                 (1 * dx_step, STEEL_MID if side == -1 else STEEL_DARK),
                 (2 * dx_step, INK),
@@ -280,10 +246,10 @@ def _draw_crest(im: Image.Image) -> None:
                         continue
                     px[tx, ty] = col
 
-        # Crossguard bar around t=28
-        gx = x_start + dx_step * 28
-        gy = y_start + 28
-        for g in range(-3, 4):
+        # Crossguard bar around t=21
+        gx = x_start + dx_step * 21
+        gy = y_start + 21
+        for g in range(-2, 3):
             cx_g = gx - dx_step * g
             cy_g = gy + g
             for dy in (-1, 0, 1):
@@ -291,21 +257,21 @@ def _draw_crest(im: Image.Image) -> None:
                 if 0 <= tx < w and 0 <= ty < h:
                     px[tx, ty] = (
                         INK
-                        if abs(dy) == 1 or abs(g) == 3
+                        if abs(dy) == 1 or abs(g) == 2
                         else (GOLD_BRIGHT if g <= -1 else GOLD_LIT if g == 0 else GOLD_SHADE)
                     )
 
-        # Leather grip (t=30..32)
-        for t in range(30, 33):
+        # Leather grip (t=23..24)
+        for t in range(23, 25):
             hx = x_start + dx_step * t
             hy = y_start + t
             for off, col in ((-1 * dx_step, INK), (0, BRONZE_DARK), (1 * dx_step, INK)):
                 if 0 <= hx + off < w and 0 <= hy < h:
                     px[hx + off, hy] = col
 
-        # Brass pommel (t=34)
-        px_c = x_start + dx_step * 34
-        py_c = y_start + 34
+        # Brass pommel (t=25)
+        px_c = x_start + dx_step * 25
+        py_c = y_start + 25
         for dy in range(-2, 3):
             for dx in range(-2, 3):
                 if abs(dx) + abs(dy) <= 2:
@@ -321,16 +287,15 @@ def _draw_crest(im: Image.Image) -> None:
     draw_blade(-1)
     draw_blade(1)
 
-    # --- Layer 2: Sculpted 3-Point Royal Brass Crown Crest (y=2..10) ---
+    # --- Layer 2: Sculpted 3-Point Royal Brass Crown Crest (y=1..7) ---
     crown_rows = [
-        "......##......",
-        ".##..#CG#..##.",
-        "#CG##CGGg##gG#",
-        "#CGGgGrrGgGgo#",
-        ".#CGgGrrGggo#.",
-        ".#CGGGGGGggo#.",
-        "..#gGooooGo#..",
-        "...########...",
+        ".....#.....",
+        ".##.#C#.##.",
+        "#CG#CGg#go#",
+        "#CGGGrGgGo#",
+        ".#CGGGGGg#.",
+        "..#ggggo#..",
+        "...#####...",
     ]
     cmap = {
         ".": None,
@@ -341,50 +306,42 @@ def _draw_crest(im: Image.Image) -> None:
         "o": GOLD_MID,
         "r": RUBY_GLOW,
     }
-    cy0 = 3
-    cx0 = cx - 7
+    cy0 = 1
+    cx0 = cx - 5
     for ry, row in enumerate(crown_rows):
         for rx, ch in enumerate(row):
             col = cmap[ch]
             if col is not None:
                 px[cx0 + rx, cy0 + ry] = col
 
-    # --- Layer 3: Sculpted Gothic Heater Shield (y=10..42, centered at cx=22) ---
-    # Half-width profile for each y from 10..42
+    # --- Layer 3: Sculpted Gothic Heater Shield (y=8..33, centered at cx=16) ---
     half_widths: dict[int, int] = {
-        10: 12,
-        11: 14,
-        12: 14,
-        13: 14,
-        14: 14,
-        15: 14,
-        16: 14,
-        17: 14,
-        18: 14,
-        19: 14,
-        20: 14,
-        21: 14,
-        22: 13,
-        23: 13,
-        24: 13,
-        25: 12,
-        26: 12,
-        27: 12,
-        28: 11,
-        29: 11,
-        30: 10,
-        31: 10,
-        32: 9,
-        33: 8,
-        34: 8,
-        35: 7,
-        36: 6,
-        37: 5,
-        38: 4,
-        39: 3,
-        40: 2,
-        41: 1,
-        42: 0,
+        8: 9,
+        9: 10,
+        10: 10,
+        11: 10,
+        12: 10,
+        13: 10,
+        14: 10,
+        15: 10,
+        16: 10,
+        17: 9,
+        18: 9,
+        19: 9,
+        20: 8,
+        21: 8,
+        22: 8,
+        23: 7,
+        24: 7,
+        25: 6,
+        26: 6,
+        27: 5,
+        28: 4,
+        29: 4,
+        30: 3,
+        31: 2,
+        32: 1,
+        33: 0,
     }
 
     shield_mask: set[tuple[int, int]] = set()
@@ -392,7 +349,6 @@ def _draw_crest(im: Image.Image) -> None:
         for x in range(cx - hw, cx + hw + 1):
             shield_mask.add((x, y))
 
-    # Helper to compute distance from shield boundary (Chebyshev/Manhattan approx via neighbor checks)
     def in_shield(x: int, y: int) -> bool:
         return (x, y) in shield_mask
 
@@ -411,62 +367,56 @@ def _draw_crest(im: Image.Image) -> None:
             px[x, y] = INK
             continue
 
-        # 2. Thick 2-3px Burnished Brass Shield Rim
-        if is_border_n(x, y, 2) or y in (11, 12):
-            # Directional light from top-left
-            if y == 11 and dx <= 4:
-                px[x, y] = CREAM if dx <= -4 else GOLD_BRIGHT
-            elif dx < -6 or (y <= 13 and dx <= 0):
-                px[x, y] = GOLD_BRIGHT if y <= 18 else GOLD_LIT
-            elif dx > 6 or y >= 34:
-                px[x, y] = GOLD_SHADE if (dx > 0 or y >= 37) else GOLD_MID
+        # 2. Thick 2px Burnished Brass Shield Rim
+        if is_border_n(x, y, 2) or y in (9, 10):
+            if y == 9 and dx <= 3:
+                px[x, y] = CREAM if dx <= -3 else GOLD_BRIGHT
+            elif dx < -4 or (y <= 10 and dx <= 0):
+                px[x, y] = GOLD_BRIGHT if y <= 14 else GOLD_LIT
+            elif dx > 4 or y >= 26:
+                px[x, y] = GOLD_SHADE if (dx > 0 or y >= 29) else GOLD_MID
             else:
                 px[x, y] = GOLD_LIT if dx <= 0 else GOLD_MID
             continue
 
         # 3. 1px Inner Ink Groove separating brass rim from steel field
-        if is_border_n(x, y, 3) or y == 13:
+        if is_border_n(x, y, 3) or y == 11:
             px[x, y] = INK
             continue
 
         # 4. Faceted Heraldic Steel Shield Field (split left/right bevel down cx)
-        if y == 14:
+        if y == 12:
             px[x, y] = STEEL_SHINE if dx < 0 else STEEL_LIT
         elif dx < 0:
-            if dx <= -8:
+            if dx <= -5:
                 px[x, y] = STEEL_LIT
-            elif y >= 31:
+            elif y >= 24:
                 px[x, y] = STEEL_DARK
             else:
-                px[x, y] = STEEL_MID if (dx + (y - 14) // 3 > -2) else STEEL_LIT
+                px[x, y] = STEEL_MID if (dx + (y - 12) // 3 > -1) else STEEL_LIT
         elif dx == 0:
-            # Subtle center ridge highlight
-            px[x, y] = STEEL_LIT if y < 28 else STEEL_DARK
+            px[x, y] = STEEL_LIT if y < 22 else STEEL_DARK
         else:
-            if dx >= 8 or y >= 31:
+            if dx >= 5 or y >= 24:
                 px[x, y] = STEEL_DEEP
             else:
                 px[x, y] = STEEL_DARK
 
     # Brass rim specular rivets on upper corners of shield
-    px[cx - 12, 12] = CREAM
-    px[cx + 12, 12] = GOLD_BRIGHT
-    px[cx, 11] = CREAM
+    px[cx - 8, 10] = CREAM
+    px[cx + 8, 10] = GOLD_BRIGHT
+    px[cx, 9] = CREAM
 
-    # --- Layer 4: Faceted Central Ruby Heart-Kite Gem (cx=22, cy=24) ---
+    # --- Layer 4: Faceted Central Ruby Gem (cx=16, y=15..22) ---
     ruby_rows = [
-        "....###....",
-        "...#gGg#...",
-        "..#RrrRR#..",
-        ".#RpsrrrR#.",
-        ".#RssrrrR#.",
-        ".#RrrrrrD#.",
-        ".#RrrrrRD#.",
-        "..#RrrRD#..",
-        "..#RRRDD#..",
-        "...#RDD#...",
-        "....#D#....",
-        ".....#.....",
+        "..###..",
+        ".#gGg#.",
+        "#RpsRR#",
+        "#Rssrr#",
+        "#RrrrD#",
+        ".#RrD#.",
+        "..#D#..",
+        "...#...",
     ]
     rmap = {
         ".": None,
@@ -479,26 +429,26 @@ def _draw_crest(im: Image.Image) -> None:
         "R": CRIMSON_LIT,
         "D": CRIMSON_DEEP,
     }
-    ry0 = 18
-    rx0 = cx - 5
+    ry0 = 15
+    rx0 = cx - 3
     for ry, row in enumerate(ruby_rows):
         for rx, ch in enumerate(row):
             col = rmap[ch]
             if col is not None:
                 px[rx0 + rx, ry0 + ry] = col
-    # Tiny brass side-prongs holding the ruby gem
-    px[cx - 5, 22] = GOLD_BRIGHT
-    px[cx + 5, 22] = GOLD_MID
-    px[cx, 30] = GOLD_LIT
+    # Brass side-prongs holding the ruby gem
+    px[cx - 3, 18] = GOLD_BRIGHT
+    px[cx + 3, 18] = GOLD_MID
+    px[cx, 22] = GOLD_LIT
 
 
 def build_menu_logo() -> Image.Image:
-    w, h = 208, 48
+    w, h = 150, 38
     im = Image.new("RGBA", (w, h), TRANSPARENT)
     px = im.load()
 
-    # 1. Forged Dark-Iron & Burnished-Brass Nameplate Plaque (x=28..205, y=6..41)
-    bx0, by0, bx1, by1 = 28, 6, 205, 41
+    # 1. Forged Dark-Iron & Burnished-Brass Nameplate Plaque (x=21..147, y=4..33)
+    bx0, by0, bx1, by1 = 21, 4, 147, 33
     for y in range(by0, by1 + 1):
         for x in range(bx0, bx1 + 1):
             # 2px notched pixel corners on right side
@@ -530,13 +480,13 @@ def build_menu_logo() -> Image.Image:
             # Recessed Ink Groove before Brass Rail
             elif y in (by0 + 3, by1 - 3) or x == bx1 - 3:
                 px[x, y] = INK
-            # Burnished Brass Inner Trim Rail (1px bright/lit top, shaded bottom/right)
+            # Burnished Brass Inner Trim Rail
             elif y == by0 + 4:
-                px[x, y] = GOLD_LIT if x < bx1 - 14 else GOLD_MID
+                px[x, y] = GOLD_LIT if x < bx1 - 10 else GOLD_MID
             elif y == by1 - 4:
                 px[x, y] = GOLD_SHADE
             elif x == bx1 - 4:
-                px[x, y] = GOLD_MID if y < by0 + 20 else GOLD_SHADE
+                px[x, y] = GOLD_MID if y < by0 + 15 else GOLD_SHADE
             # Inner Ink Pin-Groove framing crimson velvet field
             elif y in (by0 + 5, by1 - 5) or x == bx1 - 5:
                 px[x, y] = INK
@@ -547,26 +497,24 @@ def build_menu_logo() -> Image.Image:
                     px[x, y] = CRIMSON_DARK
                 elif rel_y == 3:
                     px[x, y] = CRIMSON_DARK if (x + y) % 2 == 0 else CRIMSON_DEEP
-                elif rel_y <= 17:
+                elif rel_y <= 12:
                     px[x, y] = CRIMSON_DEEP
-                elif rel_y == 18:
+                elif rel_y == 13:
                     px[x, y] = CRIMSON_DEEP if (x + y) % 2 == 0 else PLUM_WINE
                 else:
                     px[x, y] = PLUM_WINE
 
     # Subtle forged plate seams along top & bottom dark-iron frame
-    for seam_x in (74, 118, 162):
+    for seam_x in (54, 86, 118):
         px[seam_x, by0 + 1] = IRON_DARK
         px[seam_x, by0 + 2] = INK
         px[seam_x, by1 - 2] = INK
         px[seam_x, by1 - 1] = VOID
-        # Tiny brass stud next to seam on upper brass rail
         px[seam_x, by0 + 4] = GOLD_BRIGHT
 
-    # Right decorative brass end-cap rivets & corner clasps (clean riveted right bezel, no stray nub)
+    # Right decorative brass end-cap rivets & corner clasps
     draw_rivet(px, w, h, bx1 - 9, by0 + 6, bright=True)
     draw_rivet(px, w, h, bx1 - 9, by1 - 8, bright=False)
-    # Ornate brass corner brackets hugging the right outer bezel
     for rx_b, ry_b, top_c in ((bx1 - 5, by0 + 1, True), (bx1 - 5, by1 - 2, False)):
         draw_rect(px, w, h, rx_b, ry_b, rx_b + 3, ry_b + 1, GOLD_LIT if top_c else GOLD_MID)
         px[rx_b, ry_b] = GOLD_BRIGHT if top_c else GOLD_LIT
@@ -574,39 +522,35 @@ def build_menu_logo() -> Image.Image:
         px[rx_b - 1, ry_b] = INK
         px[rx_b - 1, ry_b + 1] = INK
 
-    # 2. Render Bold Carved 16px-tall "DUNGEONLE" Typography
+    # 2. Render Bold Carved 11px-tall "DUNGEONLE" Typography
     word = "DUNGEONLE"
     gap = 4
-    total_w = sum(len(GLYPHS_16[ch][0]) for ch in word) + gap * (len(word) - 1)
-    # Optically balanced between shield right edge (x=37) and right rivets (x=196)
-    start_x = 40 + (152 - total_w) // 2
-    start_y = 16
+    total_w = sum(len(GLYPHS_11[ch][0]) for ch in word) + gap * (len(word) - 1)
+    # Optically balanced between shield right edge (x=26) and right rivets (x=138)
+    start_x = 28 + (108 - total_w) // 2
+    start_y = 13
 
-    # Vertical gold-to-bronze metallic ramp (index 0 = brightest, 5 = darkest)
     gold_ramp = [CREAM, GOLD_BRIGHT, GOLD_LIT, GOLD_MID, GOLD_SHADE, BRONZE_DARK]
 
-    # Collect glyph positions
     positions: list[tuple[int, str]] = []
     cur_x = start_x
     for ch in word:
         positions.append((cur_x, ch))
-        cur_x += len(GLYPHS_16[ch][0]) + gap
+        cur_x += len(GLYPHS_11[ch][0]) + gap
 
-    # Pass 1: 2px chiseled bottom-right drop shadow + 1px crisp dark-plum contour
+    # Pass 1: 1px crisp dark-plum contour + 1px chiseled bottom-right drop shadow
     for gx, ch in positions:
-        rows = GLYPHS_16[ch]
+        rows = GLYPHS_11[ch]
         gh = len(rows)
         gw = len(rows[0])
         for gy in range(gh):
             for rx in range(gw):
                 if rows[gy][rx] == "#":
-                    # Deep cast shadow (shifted down-right by 2px)
                     for dx in range(-1, 3):
-                        for dy in range(-1, 4):
-                            # Soften far-right-top corner of shadow so it stays razor-sharp
+                        for dy in range(-1, 3):
                             if dx == 2 and dy == -1:
                                 continue
-                            if dx == -1 and dy == 3:
+                            if dx == -1 and dy == 2:
                                 continue
                             tx, ty = gx + rx + dx, start_y + gy + dy
                             if 0 <= tx < w and 0 <= ty < h:
@@ -614,7 +558,7 @@ def build_menu_logo() -> Image.Image:
 
     # Pass 2: Hand-beveled forged gold letterfaces with chiseled edge catchlights
     for gx, ch in positions:
-        rows = GLYPHS_16[ch]
+        rows = GLYPHS_11[ch]
         gh = len(rows)
         gw = len(rows[0])
 
@@ -625,16 +569,15 @@ def build_menu_logo() -> Image.Image:
             for rx in range(gw):
                 if not is_solid(rx, gy):
                     continue
-                # Base metallic gradient tier by vertical row (strictly quantized bands)
                 if gy <= 1:
                     tier = 0
-                elif gy <= 4:
+                elif gy <= 3:
                     tier = 1
-                elif gy <= 8:
+                elif gy <= 5:
                     tier = 2
-                elif gy <= 11:
+                elif gy <= 7:
                     tier = 3
-                elif gy <= 13:
+                elif gy <= 9:
                     tier = 4
                 else:
                     tier = 5
@@ -644,15 +587,13 @@ def build_menu_logo() -> Image.Image:
                 left_empty = not is_solid(rx - 1, gy)
                 right_empty = not is_solid(rx + 1, gy)
 
-                # Top edge of any horizontal bar catches warm ivory/gold glint
                 if above_empty:
                     tier = max(0, tier - 2)
-                elif left_empty and gy <= 6:
+                elif left_empty and gy <= 4:
                     tier = max(0, tier - 1)
-                # Bottom edge of any stroke gets deeper bronze bevel
                 elif below_empty:
                     tier = min(5, tier + 1)
-                elif right_empty and gy >= 9:
+                elif right_empty and gy >= 6:
                     tier = min(5, tier + 1)
 
                 px[gx + rx, start_y + gy] = gold_ramp[tier]
@@ -1178,19 +1119,19 @@ def main() -> None:
         (16, backdrop.height * 2 + 16 + logo.height * 3 + 12),
     )
     # Wait: put panel next to logo or below? Let's make ph fit cleanly!
-    ph2 = backdrop.height * 2 + max(logo.height * 2 + 32, panel.height * 3 + 32)
+    ph2 = backdrop.height * 2 + max(logo.height * 3 + 32, panel.height * 3 + 32)
     sheet2 = Image.new("RGBA", (pw, ph2), (18, 10, 20, 255))
     sheet2.alpha_composite(
         backdrop.resize((backdrop.width * 2, backdrop.height * 2), Image.Resampling.NEAREST),
         (10, 0),
     )
     sheet2.alpha_composite(
-        logo.resize((logo.width * 2, logo.height * 2), Image.Resampling.NEAREST),
+        logo.resize((logo.width * 3, logo.height * 3), Image.Resampling.NEAREST),
         (16, backdrop.height * 2 + 24),
     )
     sheet2.alpha_composite(
         panel.resize((panel.width * 3, panel.height * 3), Image.Resampling.NEAREST),
-        (460, backdrop.height * 2 + 14),
+        (484, backdrop.height * 2 + 14),
     )
 
     SCRATCH_PREVIEW.parent.mkdir(parents=True, exist_ok=True)
