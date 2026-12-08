@@ -168,6 +168,7 @@ export class GameUIController {
   private readonly pauseScreen = getEl('pause-screen');
   private readonly pauseCopy = getEl('pause-copy');
   private readonly resumeBtn = getButton('resume-btn');
+  private readonly restartBtn = getButton('restart-btn');
   private readonly quitBtn = getButton('quit-btn');
 
   private readonly endScreen = getEl('end-screen');
@@ -222,6 +223,7 @@ export class GameUIController {
       void this.handleRunEnd(summary);
     });
 
+    this.restartBtn.hidden = ENFORCE_SINGLE_DAILY_RUN;
     this.quitBtn.hidden = ENFORCE_SINGLE_DAILY_RUN;
     this.playAgainBtn.hidden = ENFORCE_SINGLE_DAILY_RUN;
     this.endSecondaryRow.classList.toggle('is-single', ENFORCE_SINGLE_DAILY_RUN);
@@ -416,6 +418,10 @@ export class GameUIController {
 
     this.tutorialStartBtn.addEventListener('click', () => {
       void this.finishTutorial();
+    });
+
+    this.restartBtn.addEventListener('click', () => {
+      this.startRun();
     });
 
     this.resumeBtn.addEventListener('click', () => {
