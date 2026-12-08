@@ -230,8 +230,15 @@ export function purchaseWeapon(profile: PlayerProfile, weaponId: WeaponId): Shop
   return { ok: true, profile: next };
 }
 
-export function equipWeapon(profile: PlayerProfile, weaponId: WeaponId): ShopResult {
-  if (!isWeaponId(weaponId) || !profile.ownedWeapons.includes(weaponId)) {
+export function equipWeapon(
+  profile: PlayerProfile,
+  weaponId: WeaponId,
+  options?: { allowUnownedWeapons?: boolean },
+): ShopResult {
+  if (
+    !isWeaponId(weaponId) ||
+    (!options?.allowUnownedWeapons && !profile.ownedWeapons.includes(weaponId))
+  ) {
     return { ok: false, profile, reason: 'You do not own that weapon.' };
   }
   return { ok: true, profile: { ...profile, equippedWeapon: weaponId } };
@@ -322,12 +329,13 @@ export function applyShopAction(
   profile: PlayerProfile,
   req: ShopAction,
   rand: () => number,
+  options?: { allowUnownedWeapons?: boolean },
 ): GachaResult {
   switch (req.action) {
     case 'buy_weapon':
       return purchaseWeapon(profile, req.weaponId);
     case 'equip_weapon':
-      return equipWeapon(profile, req.weaponId);
+      return equipWeapon(profile, req.weaponId, options);
     case 'gacha_pull':
       return pullGacha(profile, rand);
     case 'equip_cosmetic':

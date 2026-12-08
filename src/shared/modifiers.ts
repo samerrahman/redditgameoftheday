@@ -164,7 +164,29 @@ const MODIFIER_LIST = Object.values(DAILY_MODIFIERS).filter(
 );
 const HAZARD_TYPES: readonly HazardType[] = ['spikes', 'barrels', 'currents'];
 
+export const SHOWCASE_OPEN_DATE = '2026-12-08';
+
+export function isShowcaseOpenDate(utcDate?: string | null): boolean {
+  return utcDate === SHOWCASE_OPEN_DATE;
+}
+
 export function getDailyModifier(utcDate: string): DailyModifier {
+  if (isShowcaseOpenDate(utcDate)) {
+    return {
+      id: 'heavy_blade',
+      banner: 'Standard Crawl',
+      description: 'Classic dungeon rules — no extra enemy buffs.',
+      playerDamageMult: 1,
+      enemyDamageMult: 1,
+      frictionMult: 1,
+      attackCdMult: 1,
+      attackDamageMult: 1,
+      enemySpeedMult: 1,
+      enemyHpMult: 1,
+      coinDropMult: 1,
+      deathBlast: false,
+    };
+  }
   return pickDailyRotation(utcDate, 'meta-v2', MODIFIER_LIST);
 }
 
@@ -248,6 +270,12 @@ const DAILY_RULE_WEIGHTED_POOL: readonly DailyRule[] = [
 ];
 
 export function getDailyRule(utcDate: string): DailyRule {
+  if (isShowcaseOpenDate(utcDate)) {
+    return {
+      ...DAILY_RULES.open_armory,
+      description: 'All 5 weapons unlocked for today!',
+    };
+  }
   return pickDailyRotation(utcDate, 'daily-rule-v4', DAILY_RULE_WEIGHTED_POOL);
 }
 

@@ -10,7 +10,7 @@ import {
 import type { AccessoryId, CosmeticId, CosmeticSlot, CostumeId, PlayerProfile, WeaponId } from '../../shared/types.ts';
 import { WEAPONS, WEAPON_IDS } from '../../shared/weapons.ts';
 import { GAME_META } from '../config/theme.ts';
-import { getDailyRule, isWeaponAllowedByRule } from '../../shared/modifiers.ts';
+import { getDailyRule, isShowcaseOpenDate, isWeaponAllowedByRule } from '../../shared/modifiers.ts';
 import type { PlatformAdapter } from '../platform/adapter.ts';
 import { createAtlasIcon } from './atlasIcon.ts';
 import { animateHero, drawHeroStill, type HeroLook } from './heroPreview.ts';
@@ -157,6 +157,7 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
   for (const id of WEAPON_IDS) {
     const w = WEAPONS[id];
     const owned = profile.ownedWeapons.includes(id);
+    const freeToday = isShowcaseOpenDate(utcDate);
     const equipped = profile.equippedWeapon === id;
     const isTrialForced = dailyRule?.weaponMode === 'locked' && dailyRule.forcedWeapon === id;
     const allowedToday = dailyRule ? isWeaponAllowedByRule(dailyRule, id) : true;
@@ -180,9 +181,9 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
       btn.disabled = true;
       btn.classList.add('is-equipped-btn');
       btn.textContent = 'Equipped';
-    } else if (owned) {
+    } else if (owned || freeToday) {
       btn.classList.add('is-equip-btn');
-      btn.textContent = 'Equip';
+      btn.textContent = !owned && freeToday ? 'Equip (Free Today)' : 'Equip';
       btn.addEventListener('click', () => {
         void run({ action: 'equip_weapon', weaponId: id });
       });

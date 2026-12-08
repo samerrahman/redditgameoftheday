@@ -24,6 +24,7 @@ import {
   normalizeProfile,
   toLeaderboardEntry,
 } from '../../shared/profile.ts';
+import { isShowcaseOpenDate } from '../../shared/modifiers.ts';
 import { getUtcDateString } from '../../shared/rng.ts';
 import { applyShopAction } from '../../shared/shop.ts';
 import { syncPinnedLeaderboardComment } from '../core/leaderboardComment.ts';
@@ -191,7 +192,12 @@ api.post('/shop/action', async (c) => {
   try {
     const body = await c.req.json<ShopActionRequest>();
     const profile = await loadUserProfile(userId);
-    const result = applyShopAction(profile, body, Math.random);
+    const rawPostDate = context.postData?.utcDate;
+    const postDate =
+      typeof rawPostDate === 'string' ? getUtcDateString(rawPostDate) : getUtcDateString();
+    const result = applyShopAction(profile, body, Math.random, {
+      allowUnownedWeapons: isShowcaseOpenDate(postDate),
+    });
     if (result.ok) {
       await saveUserProfile(userId, result.profile);
     }
