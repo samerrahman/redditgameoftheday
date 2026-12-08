@@ -152,9 +152,9 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
             "..#T#tddtTTttTT#T#..",  # 13 sage-linen tunic + satchel strap
             "..#s##TChTddTT##s#..",  # 14 symmetric hands + brass strap clasp
             "...###uuu##uuu###...",  # 15 dark slate trousers split cleanly
-            "....#ubb#..#bbu#....",  # 16 cuffed boots (2px open gap at x=9..10)
-            "....#bBB#..#BBb#....",  # 17 leather boots grounded at y=17
-            "....####....####....",  # 18 crisp boot sole outlines
+            ".....#bb#..#bb#.....",  # 16 trim cuffed boots (2px interior each, 2px gap)
+            ".....####..####.....",  # 17 crisp boot sole outlines at y=17
+            "....................",  # 18
             "....................",  # 19
         ],
         HERO_PAL,
@@ -192,16 +192,14 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
     run0 = set_pixels(
         run0,
         [
-            # Left leg (x=4..8) tucked cleanly into shadow behind hem (y=15 outline only, empty y=16..18)
-            (4, 15, HERO_PAL["#"]), (5, 15, HERO_PAL["#"]), (6, 15, HERO_PAL["#"]), (7, 15, HERO_PAL["#"]), (8, 15, HERO_PAL["#"]),
-            (4, 16, None), (5, 16, None), (6, 16, None), (7, 16, None), (8, 16, None),
-            (4, 17, None), (5, 17, None), (6, 17, None), (7, 17, None), (8, 17, None),
-            (4, 18, None), (5, 18, None), (6, 18, None), (7, 18, None), (8, 18, None),
-            # Right leg (x=11..15) planted low & bright down to ground baseline y=18
-            (11, 15, HERO_PAL["#"]), (12, 15, HERO_PAL["u"]), (13, 15, HERO_PAL["b"]), (14, 15, HERO_PAL["u"]), (15, 15, HERO_PAL["#"]),
-            (11, 16, HERO_PAL["#"]), (12, 16, HERO_PAL["h"]), (13, 16, HERO_PAL["h"]), (14, 16, HERO_PAL["b"]), (15, 16, HERO_PAL["#"]),
-            (11, 17, HERO_PAL["#"]), (12, 17, HERO_PAL["b"]), (13, 17, HERO_PAL["B"]), (14, 17, HERO_PAL["B"]), (15, 17, HERO_PAL["#"]),
-            (11, 18, HERO_PAL["#"]), (12, 18, HERO_PAL["#"]), (13, 18, HERO_PAL["#"]), (14, 18, HERO_PAL["#"]), (15, 18, HERO_PAL["#"]),
+            # Left leg (x=5..8) tucked cleanly into shadow behind hem (y=15 outline only, empty y=16..17)
+            (5, 15, HERO_PAL["#"]), (6, 15, HERO_PAL["#"]), (7, 15, HERO_PAL["#"]), (8, 15, HERO_PAL["#"]),
+            (5, 16, None), (6, 16, None), (7, 16, None), (8, 16, None),
+            (5, 17, None), (6, 17, None), (7, 17, None), (8, 17, None),
+            # Right leg (x=11..14) planted low & bright down to ground baseline y=17
+            (11, 15, HERO_PAL["#"]), (12, 15, HERO_PAL["u"]), (13, 15, HERO_PAL["u"]), (14, 15, HERO_PAL["#"]),
+            (11, 16, HERO_PAL["#"]), (12, 16, HERO_PAL["h"]), (13, 16, HERO_PAL["b"]), (14, 16, HERO_PAL["#"]),
+            (11, 17, HERO_PAL["#"]), (12, 17, HERO_PAL["#"]), (13, 17, HERO_PAL["#"]), (14, 17, HERO_PAL["#"]),
             # Subtle 1px counter-swing on hands + scarf flutter
             (3, 12, HERO_PAL["s"]), (3, 13, HERO_PAL["#"]), (3, 14, None),
             (16, 13, HERO_PAL["s"]), (16, 14, HERO_PAL["#"]),
@@ -216,16 +214,14 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
     run2 = set_pixels(
         run2,
         [
-            # Left leg (x=4..8) planted low & bright down to ground baseline y=18
-            (4, 15, HERO_PAL["#"]), (5, 15, HERO_PAL["u"]), (6, 15, HERO_PAL["b"]), (7, 15, HERO_PAL["u"]), (8, 15, HERO_PAL["#"]),
-            (4, 16, HERO_PAL["#"]), (5, 16, HERO_PAL["b"]), (6, 16, HERO_PAL["h"]), (7, 16, HERO_PAL["h"]), (8, 16, HERO_PAL["#"]),
-            (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["B"]), (6, 17, HERO_PAL["B"]), (7, 17, HERO_PAL["b"]), (8, 17, HERO_PAL["#"]),
-            (4, 18, HERO_PAL["#"]), (5, 18, HERO_PAL["#"]), (6, 18, HERO_PAL["#"]), (7, 18, HERO_PAL["#"]), (8, 18, HERO_PAL["#"]),
-            # Right leg (x=11..15) tucked cleanly into shadow (y=15 outline only, empty y=16..18)
-            (11, 15, HERO_PAL["#"]), (12, 15, HERO_PAL["#"]), (13, 15, HERO_PAL["#"]), (14, 15, HERO_PAL["#"]), (15, 15, HERO_PAL["#"]),
-            (11, 16, None), (12, 16, None), (13, 16, None), (14, 16, None), (15, 16, None),
-            (11, 17, None), (12, 17, None), (13, 17, None), (14, 17, None), (15, 17, None),
-            (11, 18, None), (12, 18, None), (13, 18, None), (14, 18, None), (15, 18, None),
+            # Left leg (x=5..8) planted low & bright down to ground baseline y=17
+            (5, 15, HERO_PAL["#"]), (6, 15, HERO_PAL["u"]), (7, 15, HERO_PAL["u"]), (8, 15, HERO_PAL["#"]),
+            (5, 16, HERO_PAL["#"]), (6, 16, HERO_PAL["b"]), (7, 16, HERO_PAL["h"]), (8, 16, HERO_PAL["#"]),
+            (5, 17, HERO_PAL["#"]), (6, 17, HERO_PAL["#"]), (7, 17, HERO_PAL["#"]), (8, 17, HERO_PAL["#"]),
+            # Right leg (x=11..14) tucked cleanly into shadow (y=15 outline only, empty y=16..17)
+            (11, 15, HERO_PAL["#"]), (12, 15, HERO_PAL["#"]), (13, 15, HERO_PAL["#"]), (14, 15, HERO_PAL["#"]),
+            (11, 16, None), (12, 16, None), (13, 16, None), (14, 16, None),
+            (11, 17, None), (12, 17, None), (13, 17, None), (14, 17, None),
             # Opposite 1px hand swing + scarf drag
             (3, 13, HERO_PAL["s"]), (3, 14, HERO_PAL["#"]),
             (16, 12, HERO_PAL["s"]), (16, 13, HERO_PAL["#"]), (16, 14, None),
@@ -240,18 +236,13 @@ def _build_adventurer_frames() -> dict[str, Image.Image]:
     dash0_base = set_pixels(
         dash0_base,
         [
-            # Wider braced stride for attack lunge (clean 4px center gap between boots)
-            (4, 16, HERO_PAL["#"]), (5, 16, HERO_PAL["u"]), (6, 16, HERO_PAL["b"]), (7, 16, HERO_PAL["#"]),
+            # Trim braced stride for attack lunge (clean 4px center gap between boots)
+            (4, 16, HERO_PAL["#"]), (5, 16, HERO_PAL["b"]), (6, 16, HERO_PAL["B"]), (7, 16, HERO_PAL["#"]),
             (8, 16, None), (9, 16, None), (10, 16, None), (11, 16, None),
-            (12, 16, HERO_PAL["#"]), (13, 16, HERO_PAL["b"]), (14, 16, HERO_PAL["u"]), (15, 16, HERO_PAL["#"]),
-            (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["b"]), (6, 17, HERO_PAL["B"]), (7, 17, HERO_PAL["#"]),
+            (12, 16, HERO_PAL["#"]), (13, 16, HERO_PAL["B"]), (14, 16, HERO_PAL["b"]), (15, 16, HERO_PAL["#"]),
+            (4, 17, HERO_PAL["#"]), (5, 17, HERO_PAL["#"]), (6, 17, HERO_PAL["#"]), (7, 17, HERO_PAL["#"]),
             (8, 17, None), (9, 17, None), (10, 17, None), (11, 17, None),
-            (12, 17, HERO_PAL["#"]), (13, 17, HERO_PAL["B"]), (14, 17, HERO_PAL["b"]), (15, 17, HERO_PAL["#"]),
-            (16, 17, None),
-            (4, 18, HERO_PAL["#"]), (5, 18, HERO_PAL["#"]), (6, 18, HERO_PAL["#"]), (7, 18, HERO_PAL["#"]),
-            (8, 18, None), (9, 18, None), (10, 18, None), (11, 18, None),
-            (12, 18, HERO_PAL["#"]), (13, 18, HERO_PAL["#"]), (14, 18, HERO_PAL["#"]), (15, 18, HERO_PAL["#"]),
-            (16, 18, None),
+            (12, 17, HERO_PAL["#"]), (13, 17, HERO_PAL["#"]), (14, 17, HERO_PAL["#"]), (15, 17, HERO_PAL["#"]),
         ],
     )
     dash0 = add_rim_highlight(dash0_base, HERO_PAL["C"], HERO_PAL["h"])
