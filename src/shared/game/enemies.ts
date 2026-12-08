@@ -96,7 +96,7 @@ export type EnemyEntity = {
   leapDuration: number;
   /** Mimics wear a treasure chest disguise until the player walks up or hits them. */
   mimic?: boolean | undefined;
-  /** Disguised and stationary (sleeping Mimic); ignored for room-clear checks. */
+  /** Disguised and stationary (sleeping Mimic); wakes automatically when left as the last enemy. */
   dormant?: boolean | undefined;
   /** Spawned by a boss or warden (adds are capped so fights stay readable). */
   isAdd?: boolean | undefined;

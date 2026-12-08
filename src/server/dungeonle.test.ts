@@ -1558,7 +1558,7 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     assert.equal(sim.state.stats.coinsEarned - earnedBefore, 4, 'burst coins magnetize and collect cleanly');
   });
 
-  void it('disguises Mimics as still chests that wake when you get close and never block room clears', () => {
+  void it('disguises Mimics as still chests that wake when approached or when left as the last enemy, keeping doors shut until defeated', () => {
     const profile = createDefaultProfile();
     const sim = new GameSimulation('2026-11-20', profile);
     sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
@@ -1566,26 +1566,46 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     sim.state.hazards = [];
     sim.state.player.iFramesTimer = 999;
     const mimicSpawn = { archetype: 'chaser' as const, x: 300, y: 160, mimic: true, dormant: true };
+    const otherSpawn = { archetype: 'chaser' as const, x: 520, y: 160 };
     const bp = (sim as unknown as { currentBlueprint: { waves: unknown[][] } }).currentBlueprint;
-    bp.waves = [[mimicSpawn]];
+    bp.waves = [[mimicSpawn, otherSpawn]];
     sim.state.enemies = [];
     sim.state.totalWaves = 1;
     sim.state.roomState = 'combat';
     (sim as unknown as { spawnWave: (i: number) => void }).spawnWave(0);
-    const mimic = sim.state.enemies[0]!;
+    const mimic = sim.state.enemies.find((e) => e.mimic)!;
     assert.equal(mimic.mimic, true);
     assert.equal(mimic.dormant, true);
 
     sim.state.player.x = 300;
     sim.state.player.y = 380;
     stepFrames(sim, 30, () => idleInput());
-    assert.equal(mimic.x, 300, 'a sleeping Mimic does not move');
-    assert.equal(sim.state.roomState, 'door_open', 'a sleeping Mimic does not keep the doors shut');
+    assert.equal(mimic.x, 300, 'a sleeping Mimic does not move while other enemies are active');
+    assert.equal(mimic.dormant, true);
+    assert.equal(sim.state.roomState, 'combat', 'combat continues while active enemies remain');
 
+    // Removing the other enemy leaves only the dormant Mimic -> it reveals itself and keeps doors closed.
+    sim.state.enemies = [mimic];
+    sim.step(idleInput());
+    assert.equal(mimic.dormant, false, 'leaving a Mimic as the last enemy wakes it automatically');
+    assert.equal(mimic.state, 'spawning', 'it plays its wake-up reveal first');
+    assert.equal(sim.state.roomState, 'combat', 'doors remain closed while the Mimic is alive');
+
+    // Defeating the Mimic clears the room and opens the doors.
+    sim.state.enemies = [];
+    sim.step(idleInput());
+    assert.equal(sim.state.roomState, 'door_open', 'doors open once the last Mimic is defeated');
+
+    // Walking up close to a dormant Mimic while other enemies are still active also wakes it.
+    bp.waves = [[mimicSpawn, otherSpawn]];
+    sim.state.enemies = [];
+    sim.state.roomState = 'combat';
+    (sim as unknown as { spawnWave: (i: number) => void }).spawnWave(0);
+    const mimic2 = sim.state.enemies.find((e) => e.mimic)!;
     sim.state.player.y = 160 + 50;
     sim.step(idleInput());
-    assert.equal(mimic.dormant, false, 'walking up wakes the Mimic');
-    assert.equal(mimic.state, 'spawning', 'it plays its wake-up reveal first');
+    assert.equal(mimic2.dormant, false, 'walking up wakes the Mimic');
+    assert.equal(mimic2.state, 'spawning', 'it plays its wake-up reveal first');
   });
 
   void it('varies daily rules and weapon restrictions without mutating the player profile', () => {

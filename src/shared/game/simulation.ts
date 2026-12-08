@@ -1208,6 +1208,7 @@ export class GameSimulation {
     enemy.stateTimer = 0.55;
     enemy.spawnShieldTimer = Math.max(enemy.spawnShieldTimer, 0.25);
     s.shakeIntensity = Math.max(s.shakeIntensity, 4);
+    this.addFloatingText(enemy.x, enemy.y - 26, 'MIMIC!', '#fde047', 1.05);
     this.spawnParticles(enemy.x, enemy.y, '#fde047', 10, 150);
   }
 
@@ -2275,6 +2276,10 @@ export class GameSimulation {
         if (s.waveDelayTimer >= 0.45) {
           s.waveDelayTimer = 0;
           this.spawnWave(s.waveIndex + 1);
+        }
+      } else if (s.enemies.length > 0) {
+        for (const e of s.enemies) {
+          if (e.dormant) this.wakeMimic(e);
         }
       } else {
         this.onRoomCleared();
