@@ -2633,9 +2633,9 @@ export class GameSimulation {
       if (!hasShotLOS || dist > far) {
         this.moveWithSlide(enemy, navDirX * enemy.speed * 0.85 * dt, navDirY * enemy.speed * 0.85 * dt);
       } else if (dist < near) {
-        // Back off slowly: a melee player can always catch a caster.
-        const backMult = isBoss ? 0.32 : 0.5;
-        this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
+        // Back off smoothly (or flank around corners) while keeping melee catch-up fair.
+        const backMult = isBoss ? 0.42 : 0.5;
+        this.moveAwayOrFlank(enemy, dirX, dirY, enemy.speed * backMult, dt);
       } else {
         this.moveWithSlide(
           enemy,
@@ -2659,12 +2659,12 @@ export class GameSimulation {
       if (enemy.attackKind === 'arcane_bolt') {
         const offsets = isBoss ? [-0.45, 0, 0.45] : [0];
         for (const off of offsets) {
-          this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 215 : 235, 'arcane', isBoss ? 9 : 8, 3, {
-            homing: isBoss ? 0.85 : 1.5,
-            homingTime: isBoss ? 0.95 : 1.1,
+          this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 225 : 235, 'arcane', isBoss ? 9 : 8, 3, {
+            homing: isBoss ? 1.05 : 1.5,
+            homingTime: isBoss ? 1.15 : 1.1,
           });
         }
-        this.endAttack(enemy, isBoss ? 1.15 : 0.85);
+        this.endAttack(enemy, isBoss ? 0.92 : 0.85);
       } else if (enemy.attackKind === 'arcane_rune') {
         const spots: Array<{ x: number; y: number }> = [{ x: s.player.x, y: s.player.y }];
         if (isBoss) {
@@ -2688,11 +2688,11 @@ export class GameSimulation {
             alreadyScaled: true,
           });
         }
-        this.endAttack(enemy, isBoss ? 1.1 : 0.9);
+        this.endAttack(enemy, isBoss ? 0.88 : 0.9);
       } else {
         // Blink to a new spot, then charge a nova (standing still).
         const ang = this.fxRng.range(0, Math.PI * 2);
-        const blinkDist = isBoss ? 155 : 200;
+        const blinkDist = isBoss ? 175 : 200;
         let dest = this.clampPoint(s.player.x + Math.cos(ang) * blinkDist, s.player.y + Math.sin(ang) * blinkDist, 60);
         if (this.pointInObstacle(dest.x, dest.y, enemy.radius)) {
           dest = this.clampPoint(s.player.x - Math.cos(ang) * blinkDist, s.player.y - Math.sin(ang) * blinkDist, 60);
@@ -2712,11 +2712,11 @@ export class GameSimulation {
       if (enemy.stateTimer <= 0) {
         this.fireProjectileRing(enemy, 12, 3, 175, 'arcane', 8);
         s.rings.push({ x: enemy.x, y: enemy.y, radius: 20, maxRadius: 110, ttl: 0.3, maxTtl: 0.3, color: '#a770d6' });
-        // Exhausted: a long, still recovery window for melee.
-        this.endAttack(enemy, isBoss ? 1.6 : 1.5);
+        // Exhausted: a clear, still recovery window for melee.
+        this.endAttack(enemy, isBoss ? 1.35 : 1.5);
       }
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.72 : 0.7);
+      this.stepRecover(enemy, dt, isBoss ? 0.58 : 0.7);
     }
   }
 
@@ -2892,7 +2892,7 @@ export class GameSimulation {
         this.fireProjectileRing(enemy, 14, 3, 200, 'shadow', 8);
       }
       this.spawnParticles(enemy.x, enemy.y, '#a770d6', 6, 110);
-      this.endAttack(enemy, isBoss ? 1.15 : 0.9);
+      this.endAttack(enemy, isBoss ? 0.9 : 0.9);
     } else if (enemy.state === 'attack') {
       // Shadow dash forward along the locked aim angle.
       const dashSpeed = (isBoss ? 470 : 390) * s.modifier.enemySpeedMult;
@@ -2912,13 +2912,13 @@ export class GameSimulation {
           130,
         );
         if (isBoss) this.fireProjectileRing(enemy, 8, 2, 190, 'shadow', 7);
-        this.endAttack(enemy, isBoss ? 1.15 : 1.0);
+        this.endAttack(enemy, isBoss ? 0.92 : 1.0);
       }
     } else if (enemy.state === 'recover') {
       if (!isBoss) {
         this.moveWithSlide(enemy, -dirY * orbitDir * enemy.speed * 0.4 * dt, dirX * orbitDir * enemy.speed * 0.4 * dt);
       }
-      this.stepRecover(enemy, dt, isBoss ? 0.75 : 0.8);
+      this.stepRecover(enemy, dt, isBoss ? 0.6 : 0.8);
     }
   }
 
@@ -3401,12 +3401,12 @@ export class GameSimulation {
       }
       if (enemy.attackKind === 'ember_nova') {
         this.fireProjectileRing(enemy, 12, 3, 260, 'ember', 7);
-        this.endAttack(enemy, isBoss ? 1.2 : 0.7);
+        this.endAttack(enemy, isBoss ? 1.05 : 0.7);
         return;
       }
       const spread = isBoss ? [-0.2, 0, 0.2] : [0];
       for (const off of spread) {
-        this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 400 : 420, 'ember', isBoss ? 8 : 6, 1.8);
+        this.fireEnemyProjectile(enemy, enemy.aimAngle + off, isBoss ? 430 : 420, 'ember', isBoss ? 8 : 6, 1.8);
       }
       this.spawnParticles(
         enemy.x + Math.cos(enemy.aimAngle) * enemy.radius,
@@ -3457,9 +3457,9 @@ export class GameSimulation {
       }
       if (enemy.attackKind === 'imp_swoop') this.contactHit(enemy, 10);
       enemy.stateTimer -= dt;
-      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 1.05 : 0.52);
+      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 0.78 : 0.52);
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.65 : 0.55);
+      this.stepRecover(enemy, dt, isBoss ? 0.52 : 0.55);
     }
   }
 
@@ -3491,9 +3491,9 @@ export class GameSimulation {
       const prevY = enemy.y;
       if (!hasShotLOS || dist > 360) {
         this.moveWithSlide(enemy, navDirX * enemy.speed * dt, navDirY * enemy.speed * dt);
-      } else if (dist < (isBoss ? 130 : 190)) {
-        const backMult = isBoss ? 0.38 : 0.7;
-        this.moveWithSlide(enemy, -dirX * enemy.speed * backMult * dt, -dirY * enemy.speed * backMult * dt);
+      } else if (dist < (isBoss ? 150 : 190)) {
+        const backMult = isBoss ? 0.48 : 0.7;
+        this.moveAwayOrFlank(enemy, dirX, dirY, enemy.speed * backMult, dt);
       } else {
         this.moveWithSlide(enemy, -dirY * strafeDir * enemy.speed * 0.58 * dt, dirX * strafeDir * enemy.speed * 0.58 * dt);
       }
@@ -3541,13 +3541,13 @@ export class GameSimulation {
             alreadyScaled: true,
           });
         }
-        this.endAttack(enemy, isBoss ? 1.1 : 0.8);
+        this.endAttack(enemy, isBoss ? 0.85 : 0.8);
       } else if (enemy.attackKind === 'snipe') {
         this.fireEnemyArrow(enemy, 0, 7, 950, true);
         s.shakeIntensity = Math.max(s.shakeIntensity, 3);
-        this.endAttack(enemy, isBoss ? 1.3 : 0.9);
+        this.endAttack(enemy, isBoss ? 1.05 : 0.9);
       } else {
-        this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5, isBoss ? 430 : 500);
+        this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5, isBoss ? 465 : 500);
         enemy.state = 'attack';
         enemy.burstLeft = isBoss ? 2 : 0;
         enemy.burstCooldown = 0.16;
@@ -3561,14 +3561,14 @@ export class GameSimulation {
           const targetAng = Math.atan2(s.player.y - enemy.y, s.player.x - enemy.x);
           const delta = Math.max(-0.16, Math.min(0.16, normalizeAngle(targetAng - enemy.aimAngle)));
           enemy.aimAngle = normalizeAngle(enemy.aimAngle + delta);
-          this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5, isBoss ? 430 : 500);
+          this.fireEnemyArrow(enemy, 0, isBoss ? 6 : 5, isBoss ? 465 : 500);
           enemy.burstLeft -= 1;
           enemy.burstCooldown += 0.16;
         }
       }
-      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 1.15 : 0.72);
+      if (enemy.stateTimer <= 0) this.endAttack(enemy, isBoss ? 0.85 : 0.72);
     } else if (enemy.state === 'recover') {
-      this.stepRecover(enemy, dt, isBoss ? 0.72 : 0.68);
+      this.stepRecover(enemy, dt, isBoss ? 0.56 : 0.68);
     }
   }
 
@@ -4727,11 +4727,15 @@ export class GameSimulation {
       }
     }
 
-    const dirs: readonly (readonly [number, number])[] = [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
+    const dirs: readonly (readonly [number, number, number])[] = [
+      [1, 0, 10],
+      [-1, 0, 10],
+      [0, 1, 10],
+      [0, -1, 10],
+      [1, 1, 14],
+      [1, -1, 14],
+      [-1, 1, 14],
+      [-1, -1, 14],
     ];
     let head = 0;
     while (head < queue.length) {
@@ -4739,13 +4743,19 @@ export class GameSimulation {
       head += 1;
       const c = idx % LAYOUT_COLS;
       const r = Math.floor(idx / LAYOUT_COLS);
-      const nextD = dist[idx]! + 1;
-      for (const [dc, dr] of dirs) {
+      const curD = dist[idx]!;
+      for (const [dc, dr, stepCost] of dirs) {
         const nc = c + dc;
         const nr = r + dr;
         if (nc < 0 || nc >= LAYOUT_COLS || nr < 0 || nr >= LAYOUT_ROWS) continue;
+        if (dc !== 0 && dr !== 0) {
+          // Never allow diagonal pathfinding to clip corners of solid blocks.
+          if (blocked[r * LAYOUT_COLS + nc] === 1 || blocked[nr * LAYOUT_COLS + c] === 1) continue;
+        }
         const nIdx = nr * LAYOUT_COLS + nc;
-        if (blocked[nIdx] === 0 && dist[nIdx] === -1) {
+        if (blocked[nIdx] === 1) continue;
+        const nextD = curD + stepCost;
+        if (dist[nIdx] === -1 || nextD < dist[nIdx]!) {
           dist[nIdx] = nextD;
           queue.push(nIdx);
         }
@@ -4824,7 +4834,7 @@ export class GameSimulation {
     const movePad = Math.min(enemy.radius + 2, 26);
     const hasMoveLOS = this.hasClearLine(enemy.x, enemy.y, p.x, p.y, movePad, true);
     const hasShotLOS = this.hasClearLine(enemy.x, enemy.y, p.x, p.y, 12, false);
-    const stuck = (this.stuckTimers.get(enemy.id) ?? 0) > 0.25;
+    const stuck = (this.stuckTimers.get(enemy.id) ?? 0) > 0.12;
     if (hasMoveLOS && !stuck) {
       return { dirX: rawDirX, dirY: rawDirY, hasMoveLOS: true, hasShotLOS };
     }
@@ -4839,8 +4849,15 @@ export class GameSimulation {
     const lookAhead = this.pickBestNeighborCell(distGrid, next.col, next.row, enemy.x, enemy.y);
     if (lookAhead) {
       const nextCenter = this.cellCenterWorld(lookAhead.col, lookAhead.row);
-      if (this.hasClearLine(enemy.x, enemy.y, nextCenter.x, nextCenter.y, Math.min(enemy.radius + 2, 26), true)) {
+      if (this.hasClearLine(enemy.x, enemy.y, nextCenter.x, nextCenter.y, movePad, true)) {
         target = nextCenter;
+        const lookAhead2 = this.pickBestNeighborCell(distGrid, lookAhead.col, lookAhead.row, enemy.x, enemy.y);
+        if (lookAhead2) {
+          const farCenter = this.cellCenterWorld(lookAhead2.col, lookAhead2.row);
+          if (this.hasClearLine(enemy.x, enemy.y, farCenter.x, farCenter.y, movePad, true)) {
+            target = farCenter;
+          }
+        }
       }
     }
 
@@ -4851,6 +4868,45 @@ export class GameSimulation {
       return { dirX: rawDirX, dirY: rawDirY, hasMoveLOS, hasShotLOS };
     }
     return { dirX: tx / tDist, dirY: ty / tDist, hasMoveLOS, hasShotLOS };
+  }
+
+  /** Retreat cleanly from melee pressure, sliding sideways if backed against a wall or corner. */
+  private moveAwayOrFlank(
+    enemy: EnemyEntity,
+    dirX: number,
+    dirY: number,
+    speed: number,
+    dt: number,
+  ): void {
+    if (dt <= 0 || speed <= 0) return;
+    const prevX = enemy.x;
+    const prevY = enemy.y;
+    this.moveWithSlide(enemy, -dirX * speed * dt, -dirY * speed * dt);
+    this.clampToArena(enemy);
+    if (Math.hypot(enemy.x - prevX, enemy.y - prevY) < speed * dt * 0.85) {
+      // Undo partial push into the wall so straight-back doesn't fight our tangential slide.
+      enemy.x = prevX;
+      enemy.y = prevY;
+      const flankSign = enemy.bouncesLeft >= 0 ? 1 : -1;
+      const trySlide = (sign: number): number => {
+        const sx = -dirY * sign;
+        const sy = dirX * sign;
+        enemy.x = prevX;
+        enemy.y = prevY;
+        this.moveWithSlide(enemy, sx * speed * dt, sy * speed * dt);
+        this.clampToArena(enemy);
+        return Math.hypot(enemy.x - prevX, enemy.y - prevY);
+      };
+      const moved = trySlide(flankSign);
+      if (moved < speed * dt * 0.65) {
+        const altMoved = trySlide(-flankSign);
+        if (altMoved > moved) {
+          enemy.bouncesLeft = -flankSign;
+        } else {
+          trySlide(flankSign);
+        }
+      }
+    }
   }
 
   private tryMoveCardinal(enemy: EnemyEntity, dx: number, dy: number): boolean {

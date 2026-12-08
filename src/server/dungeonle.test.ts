@@ -3113,7 +3113,7 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
     assert.equal(sim.state.projectiles.some((pr) => pr.id === 8802), true, 'piercing snipe arrow should stay intact');
   });
 
-  void it('ranged bosses grant a >= 1.0s recovery window after firing so melee players can close in', () => {
+  void it('ranged bosses grant a >= 0.85s recovery window and escape corners via flank pathing', () => {
     const profile = createDefaultProfile();
     for (const [bossBase, attackKind] of [
       ['shooter', 'arcane_bolt'],
@@ -3140,8 +3140,30 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
 
       sim.step(idleInput());
       assert.equal(boss.state, 'recover', `${bossBase} boss (${attackKind}) should enter recover after attack`);
-      assert.ok(boss.stateTimer >= 1.0, `${bossBase} boss recover timer should be >= 1.0s (got ${boss.stateTimer})`);
+      assert.ok(boss.stateTimer >= 0.85, `${bossBase} boss recover timer should be >= 0.85s (got ${boss.stateTimer})`);
     }
+
+    // Ranged boss backed into the top-right wall escapes tangentially instead of pinning itself.
+    const cornerSim = new GameSimulation('2026-11-20', profile);
+    cornerSim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+    cornerSim.state.obstacles = [];
+    cornerSim.state.hazards = [];
+    cornerSim.state.totalWaves = 1;
+    cornerSim.state.player.iFramesTimer = 999;
+    cornerSim.state.player.x = 530;
+    cornerSim.state.player.y = 140;
+    const cornerBoss = createEnemy(9101, 'boss', 586, 86, 1, 1, 1, 1, 'shooter', 0);
+    cornerBoss.spawnShieldTimer = 0;
+    cornerBoss.state = 'chase';
+    cornerBoss.stateTimer = 2;
+    cornerSim.state.enemies = [cornerBoss];
+    const startX = cornerBoss.x;
+    const startY = cornerBoss.y;
+    for (let i = 0; i < 30; i += 1) cornerSim.step(idleInput());
+    assert.ok(
+      Math.hypot(cornerBoss.x - startX, cornerBoss.y - startY) > 6,
+      'cornered ranged boss should slide tangentially along wall rather than getting stuck',
+    );
   });
 
   void it('blocks War Hammer and other melee swings from hitting enemies through solid blocks', () => {
