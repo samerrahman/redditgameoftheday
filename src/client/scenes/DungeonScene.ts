@@ -356,6 +356,11 @@ export class DungeonScene extends Phaser.Scene {
       './assets/dungeon/bosses_atlas.json',
     );
     this.load.atlas(
+      'bosses_themed',
+      './assets/dungeon/bosses_themed_atlas.png',
+      './assets/dungeon/bosses_themed_atlas.json',
+    );
+    this.load.atlas(
       'monsters_themed',
       './assets/dungeon/monsters_themed_atlas.png',
       './assets/dungeon/monsters_themed_atlas.json',
@@ -596,6 +601,7 @@ export class DungeonScene extends Phaser.Scene {
         | 'monsters'
         | 'monsters_themed'
         | 'bosses'
+        | 'bosses_themed'
         | 'fx'
         | 'cosmetics'
         | 'ski'
@@ -699,6 +705,27 @@ export class DungeonScene extends Phaser.Scene {
     define('boss_slime_air_up', ['boss_slime_run_1'], 10, 0, 'bosses');
     define('boss_slime_air_down', ['boss_slime_run_2'], 10, 0, 'bosses');
     define('boss_slime_splat', ['boss_slime_run_3'], 10, 0, 'bosses');
+
+    for (const world of THEMED_VARIANT_WORLDS) {
+      for (const [skin, rates] of Object.entries(MONSTER_SKIN_RATES) as Array<
+        [MonsterSkin, (typeof MONSTER_SKIN_RATES)[MonsterSkin]]
+      >) {
+        if (skin === 'boss' || skin === 'mimic') continue;
+        for (const anim of ['idle', 'run', 'attack'] as const) {
+          define(
+            `tboss_${world}_${skin}_${anim}`,
+            [0, 1, 2, 3].map((i) => `tboss_${world}_${skin}_${anim}_${i}`),
+            rates[anim],
+            -1,
+            'bosses_themed',
+          );
+        }
+      }
+      define(`tboss_${world}_slime_crouch`, [`tboss_${world}_slime_run_0`], 10, 0, 'bosses_themed');
+      define(`tboss_${world}_slime_air_up`, [`tboss_${world}_slime_run_1`], 10, 0, 'bosses_themed');
+      define(`tboss_${world}_slime_air_down`, [`tboss_${world}_slime_run_2`], 10, 0, 'bosses_themed');
+      define(`tboss_${world}_slime_splat`, [`tboss_${world}_slime_run_3`], 10, 0, 'bosses_themed');
+    }
 
     define('monster_mimic_wake', [0, 1, 2, 3].map((i) => `mimic_wake_${i}`), 8, 0, 'monsters');
     define('arrow_fly', ['arrow_0', 'arrow_1'], 14, -1, 'monsters');
@@ -2973,12 +3000,14 @@ export class DungeonScene extends Phaser.Scene {
     enemy: EnemyEntity,
     themeKey: ThemeKey | undefined,
   ): {
-    texture: 'monsters' | 'monsters_themed' | 'bosses' | 'fx' | ThemeKey;
+    texture: 'monsters' | 'monsters_themed' | 'bosses' | 'bosses_themed' | 'fx' | ThemeKey;
     frame: string;
   } {
     if (enemy.dormant) return { texture: 'fx', frame: 'chest_closed' };
     if (enemy.archetype === 'boss') {
       const bossSkin = this.getEnemySkin(enemy);
+      const world = bossSkin === 'mimic' ? null : this.themedWorld(themeKey);
+      if (world) return { texture: 'bosses_themed', frame: `tboss_${world}_${bossSkin}_idle_0` };
       return { texture: 'bosses', frame: `boss_${bossSkin}_idle_0` };
     }
     if (this.useThemedMobSprite(enemy, themeKey) && themeKey) {
@@ -3008,17 +3037,18 @@ export class DungeonScene extends Phaser.Scene {
   ): string {
     if (enemy.archetype === 'boss') {
       const bossSkin = this.getEnemySkin(enemy);
-      const base = `boss_${bossSkin}`;
+      const world = bossSkin === 'mimic' ? null : this.themedWorld(themeKey);
+      const base = world ? `tboss_${world}_${bossSkin}` : `boss_${bossSkin}`;
       if (bossSkin === 'slime') {
         if (enemy.attackKind === 'boss_leap' && enemy.state === 'telegraph') {
-          return 'boss_slime_crouch';
+          return `${base}_crouch`;
         }
         if (enemy.leapZ > 0) {
           const u = 1 - Math.max(0, enemy.stateTimer) / Math.max(0.01, enemy.leapDuration);
-          return u < 0.55 ? 'boss_slime_air_up' : 'boss_slime_air_down';
+          return u < 0.55 ? `${base}_air_up` : `${base}_air_down`;
         }
         if (enemy.state === 'recover' && lastAttackKind === 'boss_leap' && inState < 0.22) {
-          return 'boss_slime_splat';
+          return `${base}_splat`;
         }
       }
       if (enemy.attackKind === 'boss_leap') {

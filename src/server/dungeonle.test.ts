@@ -2949,6 +2949,25 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       }
     }
 
+    const themedBossesJson = JSON.parse(
+      readFileSync(new URL('../../public/assets/dungeon/bosses_themed_atlas.json', import.meta.url), 'utf8'),
+    ) as { frames: Record<string, { frame: { w: number; h: number } }> };
+    const themedWorlds = ['candy', 'neon', 'space', 'reef', 'haunted', 'sky'];
+    for (const world of themedWorlds) {
+      for (const skin of bossSkins) {
+        if (skin === 'mimic') continue;
+        for (const anim of ['idle', 'run', 'attack']) {
+          for (let i = 0; i < 4; i += 1) {
+            const key = `tboss_${world}_${skin}_${anim}_${i}`;
+            const meta = themedBossesJson.frames[key];
+            assert.ok(meta, `missing ${key} in bosses_themed_atlas.json`);
+            assert.equal(meta.frame.w, 32, `${key} width must be 32`);
+            assert.equal(meta.frame.h, 32, `${key} height must be 32`);
+          }
+        }
+      }
+    }
+
     const sceneSrc = readFileSync(new URL('../client/scenes/DungeonScene.ts', import.meta.url), 'utf8');
     assert.ok(sceneSrc.includes('private pixelSnapMode = true;'), 'pixelSnapMode must default ON');
     assert.equal(sceneSrc.includes('PIXEL_SCALE * 1.75'), false, 'bosses must use native 32x32 art instead of mixel 1.75x scaling');
