@@ -42,3 +42,17 @@ Dungeonle Soundtrack Licenses (All Tracks CC0 1.0 Public Domain)
   Author: Juhani Junkala (SubspaceAudio)
   License: CC0 1.0 Universal (Public Domain)
   Source: https://opengameart.org/content/4-chiptunes-adventure
+
+- Directory: sfx/*.mp3 (24 Sound Effects)
+  - RPG Sound Pack (sword, hammer, lance, scatter, enemy_shoot, crate_break, coin, gem, heal, relic, room_clear, boss_kill, floor, enemy_die, mimic_wake, death)
+    Author: artisticdude
+    License: CC0 1.0 Universal (Public Domain)
+    Source: https://opengameart.org/content/rpg-sound-pack
+  - 50 RPG Sound Effects (dagger, hit, hurt, chest_open, door, pause, click)
+    Author: Kenney (kenney.nl)
+    License: CC0 1.0 Universal (Public Domain)
+    Source: https://opengameart.org/content/50-rpg-sound-effects
+  - The Essential Retro Video Game Sound Effects Collection (explosion)
+    Author: Juhani Junkala (SubspaceAudio)
+    License: CC0 1.0 Universal (Public Domain)
+    Source: https://opengameart.org/content/512-sound-effects-8-bit-style

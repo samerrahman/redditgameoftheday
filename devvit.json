@@ -40,6 +40,13 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
+        "label": "Create Posts (Past 2 Days + Today)",
+        "description": "Backfill Dungeonle posts for the past 2 days and today",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-backfill"
+      },
+      {
         "label": "Example form",
         "description": "Show a simple form",
         "location": "subreddit",
@@ -54,6 +61,14 @@
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",
     "onAppUpgrade": "/internal/triggers/on-app-upgrade"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-dungeonle-post": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "0 0 * * *"
+      }
+    }
   },
   "scripts": {
     "build": "vite build",

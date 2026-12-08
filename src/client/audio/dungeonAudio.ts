@@ -1,24 +1,18 @@
 import {
   MUSIC_TRACK_FILES,
+  SFX_SPECS,
   pickMusicTrack,
   type MusicTrackKey,
+  type SfxCue,
+  type SfxSpec,
 } from '../../shared/music.ts';
 import type { GameState } from '../../shared/game/simulation.ts';
 
-export { MUSIC_TRACK_FILES, pickMusicTrack, type MusicTrackKey };
+export { MUSIC_TRACK_FILES, SFX_SPECS, pickMusicTrack, type MusicTrackKey, type SfxCue };
 
 type Mix = { music: number; effects: number; muted: boolean };
-type Cue =
-  | 'attack'
-  | 'hit'
-  | 'hurt'
-  | 'coin'
-  | 'gem'
-  | 'heal'
-  | 'clear'
-  | 'floor'
-  | 'death'
-  | 'click';
+type Cue = SfxCue;
+
 type Snapshot = {
   phase: GameState['phase'];
   floor: number;
@@ -30,8 +24,15 @@ type Snapshot = {
   cleared: number;
   hp: number;
   kills: number;
+  bossDefeated: boolean;
   relics: number;
+  blasts: number;
   hits: Map<number, number>;
+  dormantMimics: Set<number>;
+  crateIds: Set<number>;
+  openedChests: Set<number>;
+  barrelIds: Set<number>;
+  enemyProjIds: Set<number>;
 };
 type DecodedTrack = {
   buffer: AudioBuffer;
@@ -106,6 +107,9 @@ export class DungeonAudio {
   private transitionSeq = 0;
   private readonly trackBuffers = new Map<MusicTrackKey, DecodedTrack>();
   private readonly trackLoads = new Map<MusicTrackKey, Promise<DecodedTrack | null>>();
+  private readonly sfxBuffers = new Map<Cue, AudioBuffer>();
+  private readonly sfxLoads = new Map<Cue, Promise<AudioBuffer | null>>();
+  private sfxPreloaded = false;
   private readonly fadeTimers = new Set<number>();
   private phase: GameState['phase'] = 'start';
   private previous: Snapshot | null = null;
@@ -113,7 +117,7 @@ export class DungeonAudio {
   private readonly listeners = new AbortController();
   private readonly panel = document.createElement('details');
   private readonly status = document.createElement('p');
-  private settings: Mix = { music: 0.55, effects: 0.75, muted: false };
+  private settings: Mix = { music: 0.55, effects: 0.5, muted: false };
   private disposed = false;
 
   constructor() {
@@ -214,6 +218,7 @@ export class DungeonAudio {
       }
       if (this.context.state === 'suspended') await this.context.resume();
       this.updateStatus();
+      void this.preloadSfx();
       void this.ensureMusicPlaying();
     } catch {
       this.status.textContent = 'Audio unavailable in browser.';
@@ -238,8 +243,8 @@ export class DungeonAudio {
       t,
       0.15
     );
-    this.effects?.gain.setTargetAtTime(this.settings.effects ** 2, t, 0.025);
-    this.ui?.gain.setTargetAtTime(this.settings.effects ** 2 * 0.45, t, 0.025);
+    this.effects?.gain.setTargetAtTime(this.settings.effects ** 2 * 0.75, t, 0.025);
+    this.ui?.gain.setTargetAtTime(this.settings.effects ** 2 * 0.4, t, 0.025);
   }
 
   private tone(
@@ -377,6 +382,81 @@ export class DungeonAudio {
     if (prev) this.fadeOutMusic(prev);
   }
 
+  private loadSfx(key: Cue): Promise<AudioBuffer | null> {
+    const cached = this.sfxBuffers.get(key);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.sfxLoads.get(key);
+    if (pending) return pending;
+
+    const job = (async (): Promise<AudioBuffer | null> => {
+      try {
+        const res = await fetch(SFX_SPECS[key].file);
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        const ctx = this.context;
+        if (!ctx || this.disposed) return null;
+        const buffer = await ctx.decodeAudioData(arr);
+        this.sfxBuffers.set(key, buffer);
+        return buffer;
+      } catch {
+        return null;
+      } finally {
+        this.sfxLoads.delete(key);
+      }
+    })();
+
+    this.sfxLoads.set(key, job);
+    return job;
+  }
+
+  private async preloadSfx(): Promise<void> {
+    if (this.sfxPreloaded || this.disposed) return;
+    this.sfxPreloaded = true;
+    const keys = Object.keys(SFX_SPECS) as Cue[];
+    await Promise.all(keys.map((key) => this.loadSfx(key)));
+  }
+
+  private playSample(
+    bus: GainNode | null,
+    buffer: AudioBuffer,
+    spec: SfxSpec,
+    time: number
+  ): void {
+    const ctx = this.context;
+    if (!ctx || !bus || this.voices >= 48) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    if (spec.jitter > 0) {
+      src.playbackRate.value = 1 + (Math.random() * 2 - 1) * spec.jitter;
+    }
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(spec.gain, time);
+    src.connect(gain).connect(bus);
+    this.voices++;
+    src.onended = () => {
+      src.disconnect();
+      gain.disconnect();
+      this.voices--;
+    };
+    src.start(time);
+  }
+
+  private weaponCue(weaponId: GameState['player']['weaponId']): Cue {
+    switch (weaponId) {
+      case 'dagger':
+        return 'dagger';
+      case 'hammer':
+        return 'hammer';
+      case 'arcane_lance':
+        return 'lance';
+      case 'scatter_staff':
+        return 'scatter';
+      case 'longsword':
+      default:
+        return 'sword';
+    }
+  }
+
   private cue(kind: Cue): void {
     const ctx = this.context;
     if (
@@ -387,56 +467,38 @@ export class DungeonAudio {
     )
       return;
     const t = ctx.currentTime;
-    if (t - (this.lastCue.get(kind) ?? -10) < 0.075) return;
+    const spec = SFX_SPECS[kind];
+    if (t - (this.lastCue.get(kind) ?? -10) < spec.minInterval) return;
     this.lastCue.set(kind, t);
-    const variation = Math.random() * 0.7 - 0.35;
-    const bus = kind === 'click' ? this.ui : this.effects;
-    switch (kind) {
-      case 'attack':
-        this.tone(bus, 63 + variation, t, 0.07, 0.075, 'triangle', 36);
-        break;
-      case 'hit':
-        this.tone(bus, 43 + variation, t, 0.065, 0.075, 'square', 27);
-        break;
-      case 'hurt':
-        this.tone(bus, 48, t, 0.2, 0.13, 'sawtooth', 30);
-        break;
-      case 'coin':
-        this.tone(bus, 88 + variation, t, 0.09, 0.065);
-        break;
-      case 'gem':
-      case 'heal':
-        [76, 83, 88].forEach((n, i) =>
-          this.tone(bus, n, t + i * 0.06, 0.18, 0.065, 'triangle')
-        );
-        break;
-      case 'clear':
-      case 'floor':
-        [64, 67, 71, kind === 'floor' ? 83 : 76].forEach((n, i) =>
-          this.tone(bus, n, t + i * 0.09, 0.24, 0.075)
-        );
-        break;
-      case 'death':
-        [64, 59, 55, 40].forEach((n, i) =>
-          this.tone(bus, n, t + i * 0.15, 0.3, 0.085, 'triangle')
-        );
-        break;
-      case 'click':
-        this.tone(bus, 76, t, 0.035, 0.06, 'triangle');
-        break;
+    const bus = kind === 'click' || kind === 'pause' ? this.ui : this.effects;
+    const sample = this.sfxBuffers.get(kind);
+    if (sample) {
+      this.playSample(bus, sample, spec, t);
+    } else {
+      void this.loadSfx(kind);
+      // Lightweight fallback only before sample preload completes.
+      if (kind === 'click') this.tone(bus, 76, t, 0.03, 0.04, 'triangle');
     }
-    if (kind === 'hurt' || kind === 'death') {
+    if (kind === 'hurt' || kind === 'death' || kind === 'boss_kill') {
       this.musicDuck?.gain.cancelScheduledValues(t);
-      this.musicDuck?.gain.setValueAtTime(0.4, t);
+      this.musicDuck?.gain.setValueAtTime(0.42, t);
       this.musicDuck?.gain.setTargetAtTime(1, t + 0.15, 0.18);
     }
   }
 
   sync(state: GameState): void {
+    const prev = this.previous;
     if (this.phase !== state.phase) {
+      const wasPhase = this.phase;
       this.phase = state.phase;
       this.panel.hidden = state.phase === 'playing' || state.phase === 'dying';
       this.applyMix();
+      if (
+        (wasPhase === 'playing' && state.phase === 'paused') ||
+        (wasPhase === 'paused' && state.phase === 'playing')
+      ) {
+        this.cue('pause');
+      }
     }
     if (state.phase !== 'dying' && state.phase !== 'ended') {
       const nextTrack = pickMusicTrack(state);
@@ -449,25 +511,89 @@ export class DungeonAudio {
       (sum, level) => sum + (level ?? 0),
       0
     );
-    const prev = this.previous;
+    const dormantMimics = new Set<number>();
+    for (const e of state.enemies) {
+      if (e.mimic && e.dormant) dormantMimics.add(e.id);
+    }
+    const crateIds = new Set<number>();
+    const openedChests = new Set<number>();
+    for (const b of state.breakables) {
+      if (b.kind === 'chest') {
+        if (b.opened) openedChests.add(b.id);
+      } else {
+        crateIds.add(b.id);
+      }
+    }
+    const barrelIds = new Set<number>();
+    for (const h of state.hazards) {
+      if (h.type === 'barrels') barrelIds.add(h.id);
+    }
+    const enemyProjIds = new Set<number>();
+    for (const p of state.projectiles) {
+      if (!p.friendly) enemyProjIds.add(p.id);
+    }
+
     if (prev && state.elapsedTime > 0 && state.phase !== 'start') {
       if (state.phase === 'dying' && prev.phase !== 'dying') this.cue('death');
       if (state.phase === 'playing' && prev.phase === 'playing') {
-        if (state.player.swingCount > prev.swings) this.cue('attack');
+        const sameFloor = state.floor === prev.floor;
+        const sameRoom = sameFloor && state.currentRoomId === prev.room;
+
+        if (state.player.swingCount > prev.swings) {
+          this.cue(this.weaponCue(state.player.weaponId));
+        }
         if (state.stats.damageTaken > prev.damage) this.cue('hurt');
         else if (state.player.hp > prev.hp) this.cue('heal');
-        if (state.stats.gemsEarned > prev.gems || relics > prev.relics)
-          this.cue('gem');
+
+        if (relics > prev.relics) this.cue('relic');
+        if (state.stats.gemsEarned > prev.gems) this.cue('gem');
         else if (state.stats.coinsEarned > prev.coins) this.cue('coin');
-        if (state.floor > prev.floor) this.cue('floor');
-        else if (state.roomsClearedTotal > prev.cleared) this.cue('clear');
-        if (
-          state.floor === prev.floor &&
-          state.currentRoomId === prev.room &&
-          (state.stats.enemiesKilled > prev.kills ||
-            state.enemies.some((e) => e.hp < (prev.hits.get(e.id) ?? e.hp)))
-        )
-          this.cue('hit');
+
+        if (!sameFloor && state.floor > prev.floor) {
+          this.cue('floor');
+        } else if (state.stats.bossDefeated && !prev.bossDefeated) {
+          this.cue('boss_kill');
+        } else if (state.roomsClearedTotal > prev.cleared) {
+          this.cue('room_clear');
+        } else if (sameFloor && state.currentRoomId !== prev.room) {
+          this.cue('door');
+        }
+
+        if (sameRoom) {
+          if (state.stats.enemiesKilled > prev.kills) {
+            this.cue('enemy_die');
+          } else if (state.enemies.some((e) => e.hp < (prev.hits.get(e.id) ?? e.hp))) {
+            this.cue('hit');
+          }
+          for (const id of prev.dormantMimics) {
+            if (!dormantMimics.has(id) && state.enemies.some((e) => e.id === id)) {
+              this.cue('mimic_wake');
+              break;
+            }
+          }
+          for (const id of prev.crateIds) {
+            if (!crateIds.has(id)) {
+              this.cue('crate_break');
+              break;
+            }
+          }
+          for (const id of openedChests) {
+            if (!prev.openedChests.has(id)) {
+              this.cue('chest_open');
+              break;
+            }
+          }
+          const barrelExploded = [...prev.barrelIds].some((id) => !barrelIds.has(id));
+          if (barrelExploded || state.delayedBlasts.length < prev.blasts) {
+            this.cue('explosion');
+          }
+          for (const id of enemyProjIds) {
+            if (!prev.enemyProjIds.has(id)) {
+              this.cue('enemy_shoot');
+              break;
+            }
+          }
+        }
       }
     }
     this.previous = {
@@ -481,8 +607,15 @@ export class DungeonAudio {
       cleared: state.roomsClearedTotal,
       hp: state.player.hp,
       kills: state.stats.enemiesKilled,
+      bossDefeated: state.stats.bossDefeated,
       relics,
+      blasts: state.delayedBlasts.length,
       hits: new Map(state.enemies.map((e) => [e.id, e.hp])),
+      dormantMimics,
+      crateIds,
+      openedChests,
+      barrelIds,
+      enemyProjIds,
     };
   }
 

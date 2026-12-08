@@ -782,7 +782,8 @@ export function getFloorScaling(floor: number): FloorScaling {
     floor: f,
     hpScale: 1 + 0.3 * depth,
     bossHpScale: f === 1 ? 0.65 : 1 + 0.45 * depth,
-    damageMult: 1 + 0.12 * depth,
+    damageMult:
+      f === 1 ? 0.82 : f === 2 ? 0.94 : f === 3 ? 1.08 : 1 + 0.12 * depth,
     speedMult: Math.min(1.3, 1 + 0.03 * depth),
     coinMult: 1 + 0.12 * depth,
     extraEnemies: Math.min(3, Math.floor(depth / 2)),
@@ -845,6 +846,10 @@ function buildDecorProps(
   }));
 }
 
+export function getMaxWavesForFloor(floor: number): number {
+  return floor < 3 ? 2 : 3;
+}
+
 export function buildDailyDungeonMap(
   utcDate: string,
   floor: number,
@@ -854,7 +859,10 @@ export function buildDailyDungeonMap(
   const f = Math.max(1, Math.floor(floor));
   const scaling = getFloorScaling(f);
   const sizeRng = createDailyStream(utcDate, `floor-${f}-map`);
-  const totalRooms = Math.min(6, 4 + Math.floor((f - 1) / 3) + sizeRng.int(0, 1));
+  const totalRooms =
+    f === 1
+      ? 4
+      : Math.min(6, 4 + Math.floor((f - 1) / 2) + sizeRng.int(0, 1));
   const entranceMaxDoors = f === 1 ? 2 : 3;
   const requiredDeadEnds = totalRooms >= 6 ? 3 : 2;
 
@@ -1027,7 +1035,7 @@ export function buildDailyDungeonMap(
         roomType: 'warmup',
         waves:
           f === 1
-            ? [wave([sig, sig, second])]
+            ? [wave([sig, second])]
             : [wave(withExtras(roomRng, [sig, second, pick()], f, extra, utcDate))],
         hazards: [],
         breakables: [],
@@ -1068,9 +1076,12 @@ export function buildDailyDungeonMap(
       };
     } else if (gauntletNode && node.id === gauntletNode.id) {
       const waves = [
-        wave(withExtras(roomRng, [sig, pick(), pick()], f, extra, utcDate)),
-        wave(withExtras(roomRng, [second, pick(), pick(), sig], f, extra, utcDate)),
+        wave(withExtras(roomRng, [sig, pick()], f, extra, utcDate)),
+        wave(withExtras(roomRng, [second, pick(), sig], f, extra, utcDate)),
       ];
+      if (f >= 3 && waves.length < getMaxWavesForFloor(f)) {
+        waves.push(wave(withExtras(roomRng, [sig, second, pick()], f, extra, utcDate)));
+      }
       node.blueprint = {
         roomIndex: node.roomIndex,
         roomType: 'gauntlet',
@@ -1091,7 +1102,11 @@ export function buildDailyDungeonMap(
         waves: [
           [
             { archetype: 'elite_charger', x: ARENA_W / 2, y: centerSpawnY },
-            ...wave(withExtras(roomRng, [sig, pick()], f, extra, utcDate)),
+            ...wave(
+              f === 1
+                ? [sig]
+                : withExtras(roomRng, [sig, pick()], f, extra, utcDate),
+            ),
           ],
         ],
         hazards: [],
@@ -1105,8 +1120,21 @@ export function buildDailyDungeonMap(
       };
     } else {
       const rewardType: RoomRewardType = roomRng.next() < 0.55 ? 'relics' : 'coin_cache';
-      const waveA = withExtras(roomRng, [sig, second, pick()], f, extra, utcDate);
-      const waves = [wave(waveA)];
+      const maxWaves = getMaxWavesForFloor(f);
+      const waves: WaveSpawn[][] =
+        f === 1
+          ? [wave([sig, second])]
+          : [wave(withExtras(roomRng, [sig, second, pick()], f, extra, utcDate))];
+      if (f === 2 && node.bfsDist >= 2 && roomRng.next() < 0.5 && waves.length < maxWaves) {
+        waves.push(wave([second, pick()]));
+      } else if (f >= 3) {
+        if (waves.length < maxWaves) {
+          waves.push(wave(withExtras(roomRng, [second, pick()], f, extra, utcDate)));
+        }
+        if (f >= 5 && node.bfsDist >= 2 && roomRng.next() < 0.5 && waves.length < maxWaves) {
+          waves.push(wave([sig, pick()]));
+        }
+      }
       node.blueprint = {
         roomIndex: node.roomIndex,
         roomType: 'escalation',

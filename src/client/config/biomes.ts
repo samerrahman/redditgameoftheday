@@ -262,7 +262,8 @@ export const BIOMES: readonly FloorBiome[] = [
   {
     id: 'haunted',
     name: 'Haunted Manor',
-    floor: { sheet: 'haunted', frames: ['floor_0', 'floor_1', 'floor_2'], accents: ['floor_3', 'floor_4', 'floor_5'] },
+    floor: { sheet: 'haunted', frames: ['floor_0', 'floor_1', 'floor_2'], accents: ['floor_3', 'floor_4'] },
+    runner: { sheet: 'haunted', left: 'floor_5', right: 'floor_5' },
     walls: { sheet: 'haunted', top: ['wall_top_0', 'wall_top_1', 'wall_top_2'], side: ['wall_side_0', 'wall_side_1', 'wall_side_2'] },
     monsters: 'haunted',
     floorTint: 0xffffff,

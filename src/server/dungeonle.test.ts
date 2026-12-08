@@ -24,6 +24,7 @@ import {
   getFloorBossSpec,
   getFloorRoster,
   getFloorScaling,
+  getMaxWavesForFloor,
   getRosterSizeForFloor,
   isNearDoorwayCell,
   isReservedCell,
@@ -61,7 +62,7 @@ import {
   normalizeProfile,
   toLeaderboardEntry,
 } from '../shared/profile.ts';
-import { MUSIC_TRACK_FILES, pickMusicTrack } from '../shared/music.ts';
+import { MUSIC_TRACK_FILES, SFX_SPECS, pickMusicTrack } from '../shared/music.ts';
 import { draftRelics, RELICS } from '../shared/relics.ts';
 import { createDailyStream, formatTimeUntilNextUtcDay } from '../shared/rng.ts';
 import { formatShareComment } from '../shared/share.ts';
@@ -695,7 +696,10 @@ void describe('Floors: rooms, relics, boss, stairs and descent', () => {
     assert.equal(sim.state.roomTransitionKind, 'portal');
     assert.equal(sim.state.clearedRooms, 0);
     assert.equal(sim.state.roomType, 'warmup');
-    assert.ok(sim.state.modifier.enemyDamageMult > getDailyModifier(utcDate).enemyDamageMult);
+    assert.ok(
+      sim.state.modifier.enemyDamageMult >
+        getDailyModifier(utcDate).enemyDamageMult * getFloorScaling(1).damageMult,
+    );
     const floor2 = buildDailyDungeonMap(utcDate, 2, getDailyHazard(utcDate));
     assert.equal(sim.state.totalRooms, floor2.totalRooms);
     assert.ok(Object.keys(sim.state.player.relics).length >= 1, 'relics carry between floors');
@@ -2008,18 +2012,26 @@ void describe('Gameplay Balance & Biome Enemy Updates', () => {
     for (const b of banners) assert.equal(b.includes(':'), false, `banner should be plain: ${b}`);
   });
 
-  void it('omits slidey currents on all floors, caps room waves <= 2, pulses mirror_guard bubble on ranged attacks, scales vitality proportionally, ships themed doors, and hides shop rule banner', () => {
-    for (const floor of [1, 2, 3]) {
+  void it('omits slidey currents on all floors, caps room waves at 2 until Floor 3 (then 3), pulses mirror_guard bubble on ranged attacks, scales vitality proportionally, ships themed doors, and hides shop rule banner', () => {
+    for (const floor of [1, 2, 3, 5]) {
       const fMap = buildDailyDungeonMap('2026-11-20', floor, 'currents');
       assert.equal(
         fMap.rooms.some((r) => r.blueprint.hazards.some((h) => h.type === 'currents')),
         false,
         `Floor ${floor} must never spawn slidey current tiles`,
       );
+      const maxWaves = getMaxWavesForFloor(floor);
+      assert.equal(maxWaves, floor < 3 ? 2 : 3);
+      if (floor === 1) {
+        assert.equal(fMap.totalRooms, 4, 'Floor 1 should keep 4 rooms for brisk pacing');
+      }
       for (const r of fMap.rooms) {
-        assert.ok(r.blueprint.waves.length <= 2, `F${floor} R${r.roomIndex} should have <= 2 waves`);
-        if (r.blueprint.roomType === 'escalation') {
+        assert.ok(r.blueprint.waves.length <= maxWaves, `F${floor} R${r.roomIndex} should have <= ${maxWaves} waves`);
+        if (floor === 1 && r.blueprint.roomType === 'escalation') {
           assert.equal(r.blueprint.waves.length, 1, `F${floor} R${r.roomIndex} escalation room should have 1 wave`);
+        }
+        if (floor >= 3 && r.blueprint.roomType === 'gauntlet') {
+          assert.equal(r.blueprint.waves.length, 3, `F${floor} R${r.roomIndex} gauntlet room should ramp up to 3 waves`);
         }
       }
     }
@@ -3062,6 +3074,11 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
       const url = new URL(`../../public/${relPath.slice(2)}`, import.meta.url);
       const stat = statSync(url);
       assert.ok(stat.size > 20_000, `${key} MP3 at ${relPath} should be > 20 KB (got ${stat.size})`);
+    }
+    for (const [key, spec] of Object.entries(SFX_SPECS)) {
+      const url = new URL(`../../public/${spec.file.slice(2)}`, import.meta.url);
+      const stat = statSync(url);
+      assert.ok(stat.size > 500, `${key} SFX MP3 at ${spec.file} should be > 500 bytes (got ${stat.size})`);
     }
   });
 

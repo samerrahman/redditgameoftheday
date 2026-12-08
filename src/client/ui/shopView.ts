@@ -196,6 +196,18 @@ function renderWeapons(profile: PlayerProfile, run: RunFn, utcDate?: string): HT
     card.append(stage, name, desc, btn);
     grid.appendChild(card);
   }
+
+  const soonCard = el('article', 'weapon-card is-coming-soon');
+  const soonStage = el('div', 'weapon-stage weapon-stage-soon');
+  soonStage.appendChild(el('span', 'weapon-soon-mark', '?'));
+  const soonName = el('h4', 'weapon-name', 'More Coming Soon');
+  const soonDesc = el('p', 'weapon-desc', 'New armaments are being forged in the Keep.');
+  const soonBtn = el('button', 'shop-buy-btn is-soon-btn', 'Coming Soon');
+  soonBtn.type = 'button';
+  soonBtn.disabled = true;
+  soonCard.append(soonStage, soonName, soonDesc, soonBtn);
+  grid.appendChild(soonCard);
+
   wrap.appendChild(grid);
   return wrap;
 }
