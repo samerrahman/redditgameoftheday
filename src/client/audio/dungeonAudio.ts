@@ -1,4 +1,11 @@
+import {
+  MUSIC_TRACK_FILES,
+  pickMusicTrack,
+  type MusicTrackKey,
+} from '../../shared/music.ts';
 import type { GameState } from '../../shared/game/simulation.ts';
+
+export { MUSIC_TRACK_FILES, pickMusicTrack, type MusicTrackKey };
 
 type Mix = { music: number; effects: number; muted: boolean };
 type Cue =
@@ -26,15 +33,64 @@ type Snapshot = {
   relics: number;
   hits: Map<number, number>;
 };
+type DecodedTrack = {
+  buffer: AudioBuffer;
+  loopStart: number;
+  loopEnd: number;
+};
+type ActiveMusic = {
+  key: MusicTrackKey;
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+};
+
 const STORAGE_KEY = 'dungeonle_audio_v1';
-const EIGHTH = 60 / 112 / 2;
-// Original eight-bar E-minor theme; short pulse notes leave space for combat cues.
-const MELODY = [
-  76, 0, 79, 78, 76, 0, 71, 74, 76, 0, 83, 0, 79, 78, 74, 0, 72, 0, 76, 79, 78,
-  0, 76, 0, 72, 74, 76, 0, 79, 0, 76, 74, 74, 0, 78, 81, 79, 0, 78, 0, 74, 76,
-  78, 0, 81, 79, 78, 74, 75, 0, 78, 0, 83, 81, 78, 0, 75, 0, 71, 0, 75, 78, 75,
-  0,
-];
+const CROSSFADE_SEC = 0.45;
+const SILENCE_THRESHOLD = 0.0025;
+
+function findLoopBounds(buffer: AudioBuffer): { loopStart: number; loopEnd: number } {
+  const sr = buffer.sampleRate;
+  const len = buffer.length;
+  const channels = buffer.numberOfChannels;
+  if (sr <= 0 || len <= 0 || channels <= 0) {
+    return { loopStart: 0, loopEnd: buffer.duration };
+  }
+  const chData: Float32Array[] = [];
+  for (let c = 0; c < channels; c += 1) chData.push(buffer.getChannelData(c));
+
+  let first = 0;
+  while (first < len) {
+    let loud = false;
+    for (let c = 0; c < channels; c += 1) {
+      if (Math.abs(chData[c]![first]!) >= SILENCE_THRESHOLD) {
+        loud = true;
+        break;
+      }
+    }
+    if (loud) break;
+    first += 1;
+  }
+
+  let last = len - 1;
+  while (last > first) {
+    let loud = false;
+    for (let c = 0; c < channels; c += 1) {
+      if (Math.abs(chData[c]![last]!) >= SILENCE_THRESHOLD) {
+        loud = true;
+        break;
+      }
+    }
+    if (loud) break;
+    last -= 1;
+  }
+
+  const loopStart = first / sr;
+  const loopEnd = (last + 1) / sr;
+  if (loopEnd - loopStart < 0.5) {
+    return { loopStart: 0, loopEnd: buffer.duration };
+  }
+  return { loopStart, loopEnd };
+}
 
 export class DungeonAudio {
   private context: AudioContext | null = null;
@@ -43,11 +99,14 @@ export class DungeonAudio {
   private ui: GainNode | null = null;
   private master: GainNode | null = null;
   private musicDuck: GainNode | null = null;
-  private timer: number | null = null;
-  private nextNote = 0;
-  private step = 0;
   private voices = 0;
-  private boss = false;
+  private desiredTrack: MusicTrackKey = 'title';
+  private activeTrack: MusicTrackKey | null = null;
+  private activeMusic: ActiveMusic | null = null;
+  private transitionSeq = 0;
+  private readonly trackBuffers = new Map<MusicTrackKey, DecodedTrack>();
+  private readonly trackLoads = new Map<MusicTrackKey, Promise<DecodedTrack | null>>();
+  private readonly fadeTimers = new Set<number>();
   private phase: GameState['phase'] = 'start';
   private previous: Snapshot | null = null;
   private readonly lastCue = new Map<Cue, number>();
@@ -152,13 +211,12 @@ export class DungeonAudio {
         this.ui = ctx.createGain();
         this.ui.connect(this.master);
         this.applyMix();
-        this.nextNote = ctx.currentTime + 0.06;
-        this.timer = window.setInterval(() => this.schedule(), 25);
       }
       if (this.context.state === 'suspended') await this.context.resume();
       this.updateStatus();
+      void this.ensureMusicPlaying();
     } catch {
-      this.status.textContent = 'Audio unavailable in this browser.';
+      this.status.textContent = 'Audio unavailable in browser.';
     }
   }
 
@@ -168,7 +226,13 @@ export class DungeonAudio {
     const t = ctx.currentTime;
     this.master?.gain.setTargetAtTime(this.settings.muted ? 0 : 0.6, t, 0.025);
     const intensity =
-      this.phase === 'paused' ? 0.18 : this.phase === 'playing' ? 0.8 : 0.42;
+      this.phase === 'paused'
+        ? 0.2
+        : this.phase === 'playing'
+          ? 0.72
+          : this.phase === 'dying' || this.phase === 'ended'
+            ? 0.25
+            : 0.55;
     this.music?.gain.setTargetAtTime(
       this.settings.music ** 2 * intensity,
       t,
@@ -212,41 +276,105 @@ export class DungeonAudio {
     osc.stop(time + duration + 0.01);
   }
 
-  private schedule(): void {
+  private loadTrack(key: MusicTrackKey): Promise<DecodedTrack | null> {
+    const cached = this.trackBuffers.get(key);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.trackLoads.get(key);
+    if (pending) return pending;
+
+    const job = (async (): Promise<DecodedTrack | null> => {
+      try {
+        const res = await fetch(MUSIC_TRACK_FILES[key]);
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        const ctx = this.context;
+        if (!ctx || this.disposed) return null;
+        const buffer = await ctx.decodeAudioData(arr);
+        const { loopStart, loopEnd } = findLoopBounds(buffer);
+        const decoded: DecodedTrack = { buffer, loopStart, loopEnd };
+        this.trackBuffers.set(key, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.trackLoads.delete(key);
+      }
+    })();
+
+    this.trackLoads.set(key, job);
+    return job;
+  }
+
+  private fadeOutMusic(target: ActiveMusic | null): void {
+    const ctx = this.context;
+    if (!target || !ctx) return;
+    const now = ctx.currentTime;
+    target.gain.gain.cancelScheduledValues(now);
+    target.gain.gain.setValueAtTime(target.gain.gain.value, now);
+    target.gain.gain.linearRampToValueAtTime(0, now + CROSSFADE_SEC);
+    const timer = window.setTimeout(() => {
+      this.fadeTimers.delete(timer);
+      try {
+        target.source.stop();
+      } catch {
+        /* Already stopped. */
+      }
+      target.source.disconnect();
+      target.gain.disconnect();
+    }, Math.ceil((CROSSFADE_SEC + 0.06) * 1000));
+    this.fadeTimers.add(timer);
+  }
+
+  private async ensureMusicPlaying(): Promise<void> {
     const ctx = this.context;
     if (
+      this.disposed ||
+      this.settings.muted ||
+      document.hidden ||
       !ctx ||
       ctx.state !== 'running' ||
-      document.hidden ||
-      this.settings.muted
-    )
+      !this.music
+    ) {
       return;
-    // Never catch up a throttled tab by playing a burst of missed notes.
-    if (this.nextNote < ctx.currentTime) this.nextNote = ctx.currentTime + 0.04;
-    while (this.nextNote < ctx.currentTime + 0.12) {
-      const i = this.step % 64;
-      const root = [40, 36, 38, 35][Math.floor(i / 16)] ?? 40;
-      const t = this.nextNote;
-      if (i % 2 === 0)
-        this.tone(this.music, root, t, EIGHTH * 1.7, 0.16, 'triangle');
-      const arp = [0, 7, root === 40 ? 3 : 4, 7][i % 4] ?? 0;
-      this.tone(
-        this.music,
-        root + 24 + arp,
-        t,
-        EIGHTH * 0.7,
-        0.035,
-        'triangle'
-      );
-      const note = MELODY[i] ?? 0;
-      if (note) this.tone(this.music, note, t, EIGHTH * 0.75, 0.035);
-      if (this.boss && this.phase === 'playing') {
-        // Add a low pulse layer on the same clock so the boss mix cannot drift.
-        this.tone(this.music, root + (i % 2 ? 12 : 0), t, 0.07, 0.045);
-      }
-      this.step++;
-      this.nextNote += EIGHTH;
     }
+    const targetKey = this.desiredTrack;
+    if (this.activeTrack === targetKey && this.activeMusic) return;
+
+    const seq = ++this.transitionSeq;
+    const decoded = await this.loadTrack(targetKey);
+    if (
+      !decoded ||
+      this.disposed ||
+      this.settings.muted ||
+      document.hidden ||
+      !this.context ||
+      this.context.state !== 'running' ||
+      !this.music ||
+      seq !== this.transitionSeq ||
+      this.desiredTrack !== targetKey
+    ) {
+      return;
+    }
+
+    const prev = this.activeMusic;
+    const now = this.context.currentTime;
+    const gain = this.context.createGain();
+    const fadeIn = prev ? CROSSFADE_SEC : 0.25;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + fadeIn);
+    gain.connect(this.music);
+
+    const source = this.context.createBufferSource();
+    source.buffer = decoded.buffer;
+    source.loop = true;
+    source.loopStart = decoded.loopStart;
+    source.loopEnd = decoded.loopEnd;
+    source.connect(gain);
+    source.start(now, decoded.loopStart);
+
+    this.activeMusic = { key: targetKey, source, gain };
+    this.activeTrack = targetKey;
+    if (prev) this.fadeOutMusic(prev);
   }
 
   private cue(kind: Cue): void {
@@ -310,7 +438,13 @@ export class DungeonAudio {
       this.panel.hidden = state.phase === 'playing' || state.phase === 'dying';
       this.applyMix();
     }
-    this.boss = state.roomType === 'boss' && state.roomState === 'combat';
+    if (state.phase !== 'dying' && state.phase !== 'ended') {
+      const nextTrack = pickMusicTrack(state);
+      if (nextTrack !== this.desiredTrack || this.activeTrack !== nextTrack) {
+        this.desiredTrack = nextTrack;
+        void this.ensureMusicPlaying();
+      }
+    }
     const relics = Object.values(state.player.relics).reduce(
       (sum, level) => sum + (level ?? 0),
       0
@@ -414,8 +548,21 @@ export class DungeonAudio {
 
   destroy(): void {
     this.disposed = true;
+    this.transitionSeq += 1;
     this.listeners.abort();
-    if (this.timer !== null) window.clearInterval(this.timer);
+    for (const timer of this.fadeTimers) window.clearTimeout(timer);
+    this.fadeTimers.clear();
+    if (this.activeMusic) {
+      try {
+        this.activeMusic.source.stop();
+      } catch {
+        /* Already stopped. */
+      }
+      this.activeMusic.source.disconnect();
+      this.activeMusic.gain.disconnect();
+      this.activeMusic = null;
+    }
+    this.activeTrack = null;
     void this.context?.close().catch(() => {});
     this.panel.remove();
   }

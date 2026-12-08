@@ -1,0 +1,44 @@
+Dungeonle Soundtrack Licenses (All Tracks CC0 1.0 Public Domain)
+================================================================
+
+- File: title_ending.mp3
+  Title: Ending (5 Chiptunes - Action)
+  Author: Juhani Junkala (SubspaceAudio)
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/5-chiptunes-action
+
+- File: dungeon_keep.mp3
+  Title: BGM_Beta (The Slimeking's Tower OST)
+  Author: looneybits
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/the-slimekings-tower-ost-retro-like
+
+- File: boss_theme.mp3
+  Title: Boss (NES Shooter Music)
+  Author: Chris_M_The_Gamer
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/nes-shooter-music-5-tracks-3-jingles
+
+- File: biome_tech.mp3
+  Title: Mars (NES Shooter Music)
+  Author: Chris_M_The_Gamer
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/nes-shooter-music-5-tracks-3-jingles
+
+- File: biome_haunted.mp3
+  Title: Dark Forest Theme
+  Author: josepharaoh99
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/dark-forest-theme
+
+- File: biome_candy.mp3
+  Title: Talking Cute (Chiptune)
+  Author: josepharaoh99
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/talking-cute-chiptune
+
+- File: biome_sky.mp3
+  Title: Stage 1 (4 Chiptunes - Adventure)
+  Author: Juhani Junkala (SubspaceAudio)
+  License: CC0 1.0 Universal (Public Domain)
+  Source: https://opengameart.org/content/4-chiptunes-adventure

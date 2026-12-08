@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   ARENA_H,
@@ -61,6 +61,7 @@ import {
   normalizeProfile,
   toLeaderboardEntry,
 } from '../shared/profile.ts';
+import { MUSIC_TRACK_FILES, pickMusicTrack } from '../shared/music.ts';
 import { draftRelics, RELICS } from '../shared/relics.ts';
 import { createDailyStream, formatTimeUntilNextUtcDay } from '../shared/rng.ts';
 import { formatShareComment } from '../shared/share.ts';
@@ -2991,5 +2992,46 @@ void describe('Promoted Archetypes (Myconid, Imp, Archer), Zero Enemy Armor & Bi
     const sceneSrc = readFileSync(new URL('../client/scenes/DungeonScene.ts', import.meta.url), 'utf8');
     assert.ok(sceneSrc.includes('private pixelSnapMode = true;'), 'pixelSnapMode must default ON');
     assert.equal(sceneSrc.includes('PIXEL_SCALE * 1.75'), false, 'bosses must use native 32x32 art instead of mixel 1.75x scaling');
+  });
+
+  void it('maps title, Keep, all 6 themed worlds, and boss fights to non-empty CC0 MP3 tracks', () => {
+    const utcDate = '2026-12-07';
+    assert.equal(
+      pickMusicTrack({ phase: 'start', roomType: 'warmup', roomState: 'door_open', floor: 1, utcDate }),
+      'title',
+    );
+    assert.equal(
+      pickMusicTrack({ phase: 'playing', roomType: 'boss', roomState: 'combat', floor: 1, utcDate }),
+      'boss',
+    );
+    assert.equal(
+      pickMusicTrack({ phase: 'playing', roomType: 'boss', roomState: 'boss_choice', floor: 1, utcDate }),
+      'keep',
+    );
+
+    const order = getDailyBiomeOrder(utcDate);
+    const floorFor = (biome: (typeof order)[number]): number => order.indexOf(biome) + 1;
+    const trackFor = (biome: (typeof order)[number]) =>
+      pickMusicTrack({
+        phase: 'playing',
+        roomType: 'escalation',
+        roomState: 'combat',
+        floor: floorFor(biome),
+        utcDate,
+      });
+
+    assert.equal(trackFor('dungeon'), 'keep');
+    assert.equal(trackFor('neon'), 'tech');
+    assert.equal(trackFor('space'), 'tech');
+    assert.equal(trackFor('haunted'), 'haunted');
+    assert.equal(trackFor('candy'), 'candy');
+    assert.equal(trackFor('reef'), 'candy');
+    assert.equal(trackFor('sky'), 'sky');
+
+    for (const [key, relPath] of Object.entries(MUSIC_TRACK_FILES)) {
+      const url = new URL(`../../public/${relPath.slice(2)}`, import.meta.url);
+      const stat = statSync(url);
+      assert.ok(stat.size > 20_000, `${key} MP3 at ${relPath} should be > 20 KB (got ${stat.size})`);
+    }
   });
 });
