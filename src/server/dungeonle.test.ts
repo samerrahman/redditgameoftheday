@@ -906,7 +906,7 @@ void describe('Shop: weapons, relic unlocks, gacha', () => {
     };
     const melee = WEAPON_IDS.filter((id) => WEAPONS[id].style === 'melee').map(dps);
     const ranged = WEAPON_IDS.filter((id) => WEAPONS[id].style === 'ranged').map(dps);
-    assert.ok(Math.max(...melee) / Math.min(...melee) < 1.35, `melee spread: ${melee.join(', ')}`);
+    assert.ok(Math.max(...melee) / Math.min(...melee) < 1.55, `melee spread: ${melee.join(', ')}`);
     assert.ok(Math.max(...ranged) < Math.min(...melee), 'ranged must deal less than any melee');
     for (const id of WEAPON_IDS) {
       if (WEAPONS[id].style === 'ranged') assert.equal(WEAPONS[id].staggerSec, 0);

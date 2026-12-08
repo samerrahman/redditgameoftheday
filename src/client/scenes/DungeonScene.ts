@@ -2163,6 +2163,7 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private syncDelayedBlasts(teleG: Phaser.GameObjects.Graphics, state: GameState): void {
+    const isNeon = getFloorBiome(state.floor, state.utcDate).monsters === 'neon';
     for (let i = 0; i < this.blastPool.length; i += 1) {
       const spr = this.blastPool[i];
       const blast = state.delayedBlasts[i];
@@ -2180,7 +2181,9 @@ export class DungeonScene extends Phaser.Scene {
           : blast.kind === 'spore_pod'
             ? 0x4eab5b
             : blast.kind === 'arcane_rune'
-              ? 0xa770d6
+              ? isNeon
+                ? 0xffe047
+                : 0xd896ff
               : blast.kind === 'arrow_rain' || blast.kind === 'rock_impact'
                 ? 0xd49562
                 : 0xe04f44;
@@ -2195,8 +2198,15 @@ export class DungeonScene extends Phaser.Scene {
         blast.kind === 'ice_mortar' ||
         blast.kind === 'arcane_rune' ||
         blast.kind === 'tank_shell';
-      this.drawBlastDecor(teleG, blast, progress, state.elapsedTime);
+      this.drawBlastDecor(teleG, blast, progress, state.elapsedTime, isNeon);
       if (showGroundTarget) {
+        const bracketAlpha = blast.friendly
+          ? 0.52
+          : blast.kind === 'arcane_rune'
+            ? isNeon
+              ? 0.9
+              : 0.84
+            : 0.72;
         drawPixelBrackets(
           teleG,
           blast.x,
@@ -2204,9 +2214,9 @@ export class DungeonScene extends Phaser.Scene {
           Math.round(blast.radius * 0.72),
           12,
           stroke,
-          blast.friendly ? 0.52 : 0.72,
+          bracketAlpha,
         );
-        teleG.fillStyle(stroke, 0.85);
+        teleG.fillStyle(stroke, isNeon && blast.kind === 'arcane_rune' ? 0.95 : 0.85);
         teleG.fillRect(snapPx(blast.x) - 1, snapPx(blast.y) - 4, 3, 9);
         teleG.fillRect(snapPx(blast.x) - 4, snapPx(blast.y) - 1, 9, 3);
       }
@@ -2273,16 +2283,24 @@ export class DungeonScene extends Phaser.Scene {
     blast: GameState['delayedBlasts'][number],
     progress: number,
     time: number,
+    isNeon = false,
   ): void {
     const cx = snapPx(blast.x);
     const cy = snapPx(blast.y);
     if (blast.kind === 'arcane_rune') {
       const spin = time * 3;
+      const pipCol = isNeon ? 0xfff5b8 : 0xe9d5ff;
       for (let i = 0; i < 4; i += 1) {
         const a = spin + (i * Math.PI) / 2;
         const r = blast.radius * 0.55;
-        g.fillStyle(0xd8b4fe, 0.5 + 0.5 * progress);
-        g.fillRect(snapPx(cx + Math.cos(a) * r) - 3, snapPx(cy + Math.sin(a) * r) - 3, 6, 6);
+        const px = snapPx(cx + Math.cos(a) * r);
+        const py = snapPx(cy + Math.sin(a) * r);
+        g.fillStyle(pipCol, 0.65 + 0.35 * progress);
+        g.fillRect(px - 3, py - 3, 6, 6);
+        if (isNeon) {
+          g.fillStyle(0xffffff, 0.85);
+          g.fillRect(px - 1, py - 1, 2, 2);
+        }
       }
     } else if (blast.kind === 'arrow_rain' || blast.kind === 'icicle') {
       if (progress < 0.55) return;
