@@ -26,6 +26,7 @@ import {
 } from '../../shared/profile.ts';
 import { getUtcDateString } from '../../shared/rng.ts';
 import { applyShopAction } from '../../shared/shop.ts';
+import { syncPinnedLeaderboardComment } from '../core/leaderboardComment.ts';
 import type {
   DailyLeaderboardEntry,
   PlayerProfile,
@@ -243,6 +244,9 @@ api.post('/run/complete', async (c) => {
     }
 
     const leaderboard = await loadDailyLeaderboard(utcDate);
+    if (context.postId) {
+      await syncPinnedLeaderboardComment(context.postId, utcDate, leaderboard);
+    }
     return c.json<RunCompleteResponse>({ profile: updated, leaderboard });
   } catch (error) {
     console.error('Run complete failed:', error);
