@@ -180,60 +180,34 @@ def shift_upper_breath(cell20: Image.Image) -> Image.Image:
 
 
 def make_step_walk_20(base20: Image.Image, side: str) -> Image.Image:
-    """Keep upper body steady (dy=0) while scissoring legs wide horizontally and lifting active foot."""
+    """Classic top-down RPG march step: lift body 1px, tuck active foot into shadow, ground planted foot."""
     src = base20.load()
-    out = base20.copy()
+    out = shift_img(base20, 0, -1)
     px = out.load()
 
-    # Clear lower legs/boots (y=16..18) while leaving upper body & head (y=0..15) completely steady
-    for y in range(16, 19):
-        for x in range(20):
-            px[x, y] = (0, 0, 0, 0)
+    tucked_xs = range(4, 10) if side == "left" else range(10, 16)
+    planted_xs = range(10, 16) if side == "left" else range(4, 10)
 
-    # Wide horizontal scissor: left boot steps -2px left, right boot steps +2px right
-    left_lift = -1 if side == "left" else 0
-    right_lift = -1 if side == "right" else 0
+    # Tuck the stepping leg under the tunic hem (dark outline seal at y=15, empty below)
+    for x in tucked_xs:
+        if src[x, 16][3] >= 128 or src[x, 17][3] >= 128:
+            px[x, 15] = OUTLINE
+        px[x, 16] = (0, 0, 0, 0)
+        px[x, 17] = (0, 0, 0, 0)
+        px[x, 18] = (0, 0, 0, 0)
 
-    for y in (16, 17):
-        for x in range(3, 10):
-            c = src[x, y]
-            if c[3] >= 128 and 0 <= x - 2 < 20:
-                px[x - 2, y + left_lift] = c
-        for x in range(10, 17):
-            c = src[x, y]
-            if c[3] >= 128 and 0 <= x + 2 < 20:
-                px[x + 2, y + right_lift] = c
-
-    # Ground the planted sole on row 18 so stride depth reads even with a flat head
-    if side == "left":
-        for x in range(12, 18):
-            if src[x - 2, 17][3] >= 128:
-                px[x, 18] = OUTLINE
-    else:
-        for x in range(2, 8):
-            if src[x + 2, 17][3] >= 128:
-                px[x, 18] = OUTLINE
+    # Plant the opposite boot firmly on the ground baseline directly under its hip
+    for x in planted_xs:
+        px[x, 16] = src[x, 16]
+        px[x, 17] = src[x, 17]
+        if src[x, 17][3] >= 128 and src[x, 17][:3] != OUTLINE[:3]:
+            px[x, 18] = OUTLINE
     return out
 
 
 def make_pass_walk_20(base20: Image.Image) -> Image.Image:
-    """Passing contact frame (dy=0): keep head steady and pull both legs neatly together at center."""
-    src = base20.load()
-    out = base20.copy()
-    px = out.load()
-    for y in range(16, 19):
-        for x in range(20):
-            px[x, y] = (0, 0, 0, 0)
-    for y in (16, 17):
-        for x in range(4, 10):
-            c = src[x, y]
-            if c[3] >= 128 and x + 1 <= 9:
-                px[x + 1, y] = c
-        for x in range(10, 16):
-            c = src[x, y]
-            if c[3] >= 128 and x - 1 >= 10:
-                px[x - 1, y] = c
-    return out
+    """Neutral contact frame (dy=0): both feet grounded evenly under hips."""
+    return base20.copy()
 
 
 def apply_rim_highlight(

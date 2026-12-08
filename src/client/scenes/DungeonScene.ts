@@ -185,6 +185,8 @@ function heroFrameBobPx(frameName: string): number {
     return 1;
   }
   if (
+    frameName.endsWith('_run_0') ||
+    frameName.endsWith('_run_2') ||
     frameName.endsWith('_dash_1') ||
     frameName.endsWith('_charge_1')
   ) {
@@ -628,7 +630,7 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     define('hero_idle', ['hero_idle_0', 'hero_idle_1', 'hero_idle_2', 'hero_idle_3'], 5);
-    define('hero_run', ['hero_run_0', 'hero_run_1', 'hero_run_2', 'hero_run_3'], 11);
+    define('hero_run', ['hero_run_0', 'hero_run_1', 'hero_run_2', 'hero_run_3'], 8);
     define('hero_dash', ['hero_dash_0', 'hero_dash_1'], 12);
     define('hero_charge', ['hero_charge_0', 'hero_charge_1'], 8);
 
@@ -636,7 +638,7 @@ export class DungeonScene extends Phaser.Scene {
       const def = COSMETICS[id];
       if (def.slot === 'costume') {
         define(`${id}_idle`, [`${id}_idle_0`, `${id}_idle_1`, `${id}_idle_2`, `${id}_idle_3`], 5, -1, 'cosmetics');
-        define(`${id}_run`, [`${id}_run_0`, `${id}_run_1`, `${id}_run_2`, `${id}_run_3`], 11, -1, 'cosmetics');
+        define(`${id}_run`, [`${id}_run_0`, `${id}_run_1`, `${id}_run_2`, `${id}_run_3`], 8, -1, 'cosmetics');
         define(`${id}_dash`, [`${id}_dash_0`, `${id}_dash_1`], 12, -1, 'cosmetics');
         define(`${id}_charge`, [`${id}_charge_0`, `${id}_charge_1`], 8, -1, 'cosmetics');
       } else {
