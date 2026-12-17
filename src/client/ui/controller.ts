@@ -4,7 +4,7 @@ import type {
   GamePhase,
   GameSimulation,
 } from '../../shared/game/simulation.ts';
-import { ENFORCE_SINGLE_DAILY_RUN } from '../../shared/buildMeta.ts';
+import { canRestartSeedForDate, ENFORCE_SINGLE_DAILY_RUN } from '../../shared/buildMeta.ts';
 import { getDailyModifier, getDailyRule } from '../../shared/modifiers.ts';
 import {
   getDailyRunSummary,
@@ -223,7 +223,7 @@ export class GameUIController {
       void this.handleRunEnd(summary);
     });
 
-    this.restartBtn.hidden = ENFORCE_SINGLE_DAILY_RUN;
+    this.restartBtn.hidden = !canRestartSeedForDate(this.utcDate);
     this.quitBtn.hidden = ENFORCE_SINGLE_DAILY_RUN;
     this.playAgainBtn.hidden = ENFORCE_SINGLE_DAILY_RUN;
     this.endSecondaryRow.classList.toggle('is-single', ENFORCE_SINGLE_DAILY_RUN);
@@ -421,6 +421,7 @@ export class GameUIController {
     });
 
     this.restartBtn.addEventListener('click', () => {
+      if (!canRestartSeedForDate(this.utcDate)) return;
       this.startRun();
     });
 

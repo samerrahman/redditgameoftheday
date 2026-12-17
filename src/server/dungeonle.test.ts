@@ -40,6 +40,7 @@ import {
 } from '../shared/game/simulation.ts';
 import {
   BUILD_ID,
+  canRestartSeedForDate,
   ENFORCE_SINGLE_DAILY_RUN,
   isDevResetAccount,
   isStampedBuildId,
@@ -827,6 +828,9 @@ void describe('Coins, gems, streaks, titles & leaderboard', () => {
       makeSummary({ coinsEarned: 45, gemsEarned: 1, floorReached: 2, floorsCleared: 1 }),
     );
     assert.equal(ENFORCE_SINGLE_DAILY_RUN, false);
+    assert.equal(canRestartSeedForDate('2026-12-08'), true);
+    assert.equal(canRestartSeedForDate('2026-12-17'), false);
+    assert.equal(canRestartSeedForDate('2027-01-01'), false);
     assert.equal(profile.coins, 45);
     assert.equal(profile.gems, 1);
     assert.equal(profile.bestFloor, 2);
