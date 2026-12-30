@@ -1,4 +1,4 @@
-export const ENFORCE_SINGLE_DAILY_RUN: boolean = false;
+export const ENFORCE_SINGLE_DAILY_RUN: boolean = true;
 
 /** Posts from this UTC date onward cannot restart today's seed mid-run. */
 export const NO_RESTART_FROM_DATE = '2026-12-17';

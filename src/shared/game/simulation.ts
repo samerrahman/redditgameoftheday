@@ -1800,10 +1800,18 @@ export class GameSimulation {
 
     const mineLv = p.relics.decoy_mine ?? 0;
     if (mineLv > 0 && triggeredThirdHit) {
+      const mineX =
+        this.weapon.style === 'ranged'
+          ? Math.max(PLAY_MIN_X + 16, Math.min(PLAY_MAX_X - 16, originX))
+          : p.x;
+      const mineY =
+        this.weapon.style === 'ranged'
+          ? Math.max(PLAY_MIN_Y + 16, Math.min(PLAY_MAX_Y - 16, originY))
+          : p.y;
       s.delayedBlasts.push({
         kind: 'decoy_mine',
-        x: p.x,
-        y: p.y,
+        x: mineX,
+        y: mineY,
         radius: 95,
         timer: 0.75,
         maxTimer: 0.75,
@@ -3834,7 +3842,7 @@ export class GameSimulation {
               Boolean(proj.stripsArmor),
               { arcUsed: false },
             );
-            this.afterWeaponHits(1, killed ? 1 : 0, proj.angle, proj.damage, proj.x, proj.y, proj.attackSeq ?? -1);
+            this.afterWeaponHits(1, killed ? 1 : 0, proj.angle, proj.damage, enemy.x, enemy.y, proj.attackSeq ?? -1);
             this.placeEmberPatch(enemy.x, enemy.y, proj.attackSeq);
             if (!proj.pierce) {
               consumed = true;

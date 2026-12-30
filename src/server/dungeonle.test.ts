@@ -514,6 +514,50 @@ void describe('Attack Relics (Blade & Arcane)', () => {
     assert.equal(sim.state.rings.some((r) => r.color === '#38bdf8' && r.maxRadius === 95), true);
   });
 
+  void it('drops decoy_mine near the hit enemy when using a ranged weapon', () => {
+    const profile = {
+      ...createDefaultProfile(),
+      ownedWeapons: ['longsword' as const, 'arcane_lance' as const],
+      equippedWeapon: 'arcane_lance' as const,
+    };
+    const sim = new GameSimulation('2026-11-20', profile);
+    sim.startNewRun('2026-11-20', profile, { ignoreDailyWeaponRule: true });
+
+    const player = sim.state.player;
+    player.x = 260;
+    player.y = 320;
+    player.facingX = 1;
+    player.facingY = 0;
+    player.relics = { decoy_mine: 1 };
+    player.meleeHitCount = 2;
+
+    const enemy = createEnemy(1099, 'chaser', player.x + 220, player.y, 1, 1, 1, 1);
+    enemy.hp = 200;
+    enemy.spawnShieldTimer = 0;
+    enemy.state = 'chase';
+    enemy.vx = 0;
+    enemy.vy = 0;
+    sim.state.enemies = [enemy];
+    sim.state.totalWaves = 1;
+
+    sim.step(idleInput({ moveX: 1, actionDown: true, actionJustPressed: true }));
+    let mine = sim.state.delayedBlasts.find((b) => b.kind === 'decoy_mine');
+    for (let i = 0; i < 35 && !mine; i += 1) {
+      sim.step(idleInput());
+      mine = sim.state.delayedBlasts.find((b) => b.kind === 'decoy_mine');
+    }
+
+    assert.ok(mine, 'expected ranged 3rd hit to spawn a decoy_mine');
+    assert.ok(
+      Math.hypot(mine.x - enemy.x, mine.y - enemy.y) < 24,
+      `expected mine near enemy (${enemy.x}, ${enemy.y}), got (${mine.x}, ${mine.y})`,
+    );
+    assert.ok(
+      Math.hypot(mine.x - player.x, mine.y - player.y) > 120,
+      `expected mine away from player (${player.x}, ${player.y}), got (${mine.x}, ${mine.y})`,
+    );
+  });
+
   void it('activates rift_cleave, vortex_slam, mirror_guard, reaper_siphon, shatter_quake, and golden_cleave on swing', () => {
     const profile = createDefaultProfile();
     const sim = new GameSimulation('2026-11-20', profile);
@@ -827,8 +871,8 @@ void describe('Coins, gems, streaks, titles & leaderboard', () => {
       profile,
       makeSummary({ coinsEarned: 45, gemsEarned: 1, floorReached: 2, floorsCleared: 1 }),
     );
-    assert.equal(ENFORCE_SINGLE_DAILY_RUN, false);
-    assert.equal(canRestartSeedForDate('2026-12-08'), true);
+    assert.equal(ENFORCE_SINGLE_DAILY_RUN, true);
+    assert.equal(canRestartSeedForDate('2026-12-08'), false);
     assert.equal(canRestartSeedForDate('2026-12-17'), false);
     assert.equal(canRestartSeedForDate('2027-01-01'), false);
     assert.equal(profile.coins, 45);
@@ -842,12 +886,15 @@ void describe('Coins, gems, streaks, titles & leaderboard', () => {
     const locked = applyRunToProfile(
       profile,
       makeSummary({ coinsEarned: 999, floorReached: 9 }),
-      { enforceSingleDailyRun: true },
     );
     assert.equal(locked.coins, 45);
     assert.equal(locked.bestFloor, 2);
 
-    const replay = applyRunToProfile(profile, makeSummary({ coinsEarned: 25, floorReached: 1 }));
+    const replay = applyRunToProfile(
+      profile,
+      makeSummary({ coinsEarned: 25, floorReached: 1 }),
+      { enforceSingleDailyRun: false },
+    );
     assert.equal(replay.coins, 70);
     assert.equal(replay.bestFloor, 2, 'best floor never goes down');
     assert.equal(replay.dailyBest['2026-11-19']?.bestFloor, 2);
