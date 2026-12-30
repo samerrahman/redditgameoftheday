@@ -419,6 +419,80 @@ void describe('Simple WASD + 1-Button Manual Attack Combat', () => {
     sim.step(idleInput({ moveY: -1, actionDown: true, actionJustPressed: true }));
     assert.equal(sim.state.player.swingCount, 2);
   });
+
+  void it('auto-fires projectile weapons while holding M1 / actionDown and tracks pointer aim', () => {
+    const scatterProfile = {
+      ...createDefaultProfile(),
+      ownedWeapons: ['longsword' as const, 'scatter_staff' as const],
+      equippedWeapon: 'scatter_staff' as const,
+    };
+    const sim = new GameSimulation('2026-11-20', scatterProfile);
+    sim.startNewRun('2026-11-20', scatterProfile, { ignoreDailyWeaponRule: true });
+
+    const p = sim.state.player;
+    sim.step(
+      idleInput({
+        actionDown: true,
+        actionJustPressed: true,
+        hasPointerAim: true,
+        aimX: p.x + 150,
+        aimY: p.y,
+      }),
+    );
+    assert.equal(sim.state.player.swingCount, 1);
+    assert.ok(sim.state.projectiles.length > 0);
+
+    const scatterCdFrames =
+      Math.ceil((WEAPONS.scatter_staff.cooldown * sim.state.modifier.attackCdMult) / FIXED_DT) + 4;
+    stepFrames(sim, scatterCdFrames, () =>
+      idleInput({
+        actionDown: true,
+        actionJustPressed: false,
+        hasPointerAim: true,
+        aimX: p.x,
+        aimY: p.y - 150,
+      }),
+    );
+    assert.ok(sim.state.player.swingCount >= 2, 'expected scatter_staff to keep firing while held');
+    assert.ok(sim.state.player.facingY < -0.5, 'expected follow-up shot to track updated pointer aim');
+
+    const swingsAtRelease = sim.state.player.swingCount;
+    stepFrames(sim, scatterCdFrames, () => idleInput({ actionDown: false }));
+    assert.equal(sim.state.player.swingCount, swingsAtRelease, 'expected firing to stop after release');
+
+    const lanceProfile = {
+      ...createDefaultProfile(),
+      ownedWeapons: ['longsword' as const, 'arcane_lance' as const],
+      equippedWeapon: 'arcane_lance' as const,
+    };
+    const lanceSim = new GameSimulation('2026-11-20', lanceProfile);
+    lanceSim.startNewRun('2026-11-20', lanceProfile, { ignoreDailyWeaponRule: true });
+
+    const lp = lanceSim.state.player;
+    lanceSim.step(
+      idleInput({
+        actionDown: true,
+        actionJustPressed: true,
+        hasPointerAim: true,
+        aimX: lp.x + 150,
+        aimY: lp.y,
+      }),
+    );
+    assert.equal(lanceSim.state.player.swingCount, 1);
+
+    const lanceCdFrames =
+      Math.ceil((WEAPONS.arcane_lance.cooldown * lanceSim.state.modifier.attackCdMult) / FIXED_DT) + 4;
+    stepFrames(lanceSim, lanceCdFrames, () =>
+      idleInput({
+        actionDown: true,
+        actionJustPressed: false,
+        hasPointerAim: true,
+        aimX: lp.x + 150,
+        aimY: lp.y,
+      }),
+    );
+    assert.ok(lanceSim.state.player.swingCount >= 2, 'expected arcane_lance to keep firing while held');
+  });
 });
 
 void describe('Attack Relics (Blade & Arcane)', () => {

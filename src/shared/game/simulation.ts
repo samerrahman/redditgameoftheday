@@ -1270,8 +1270,9 @@ export class GameSimulation {
       p.attackBufferedTimer = ATTACK_BUFFER_TIME;
     }
 
+    const holdToFire = Boolean(this.weapon.projectile) && input.actionDown;
     if (
-      (input.actionJustPressed || p.attackBufferedTimer > 0) &&
+      (input.actionJustPressed || p.attackBufferedTimer > 0 || holdToFire) &&
       p.attackCooldown <= 0
     ) {
       p.attackBufferedTimer = 0;
